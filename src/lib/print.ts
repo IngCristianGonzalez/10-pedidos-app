@@ -59,20 +59,35 @@ export function printElement(id: string, paper: PaperSize = "80mm") {
     return;
   }
   const doc = win.document;
-  // Mismos CSS de la app (Tailwind) para que el clon se vea igual, sin el estilo de impresión global.
-  const cssLinks = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
-    .filter((n) => n.id !== "print-style")
-    .map((n) => n.outerHTML)
-    .join("\n");
-  doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8">${cssLinks}
-<style>
-  @page { size: ${paper} auto; margin: 0; }
-  html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  #${id} { width: ${paper} !important; max-width: none !important; margin: 0 !important; padding: 2mm !important; box-sizing: border-box !important; }
-</style></head><body>${el.outerHTML}</body></html>`);
-  doc.close();
+  // Construir el documento por DOM (sin doc.write): re-escribir el HTML como
+  // string puede re-codificarlo y las térmicas/driver lo interpretan con otra
+  // codepage -> "letras chinas" en tildes, ñ y símbolos.
+  doc.head.innerHTML = "";
+  doc.body.innerHTML = "";
+  // Mismos CSS de la app (Tailwind) para que el clon se vea igual.
+  for (const n of Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))) {
+    if (n.id !== "print-style") doc.head.appendChild(doc.importNode(n, true));
+  }
+  const style = doc.createElement("style");
+  style.textContent = `
+    @page { size: ${paper} auto; margin: 0; }
+    html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #${id} { width: ${paper} !important; max-width: none !important; margin: 0 !important; padding: 2mm !important; box-sizing: border-box !important; font-family: "Courier New", ui-monospace, monospace !important; }
+  `;
+  doc.head.appendChild(style);
+
+  // Clon por nodos (sin pasar por HTML serializado) + texto a ASCII de una
+  // sola codepage: sin tildes/ñ/símbolos raros que el driver pueda decodificar mal.
+  const clone = doc.importNode(el, true) as HTMLElement;
+  const walker = doc.createTreeWalker(clone, 4 /* NodeFilter.SHOW_TEXT */);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    n.textContent = (n.textContent ?? "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^\x20-\x7E]/g, (c) => (c === "•" ? "-" : c));
+  }
+  doc.body.appendChild(clone);
 
   const run = () => {
     win.focus();
