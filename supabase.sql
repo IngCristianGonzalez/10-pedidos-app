@@ -86,6 +86,15 @@ drop policy if exists "negocio actualiza anon" on storage.objects;
 
 -- ===== RLS: la app escribe SOLO vía /api (service_role, valida transiciones).
 -- La key anónima del frontend solo tiene permiso de LECTURA. =====
+-- OJO: negocio_horario debe existir ANTES del ALTER de abajo; si no, el script
+-- aborta ahí y nunca inserta los seeds ('gigi', mesas, productos) -> PGRST116.
+create table if not exists negocio_horario (
+  id text primary key,
+  horarios jsonb not null,
+  cerrado_temporal boolean not null default false,
+  mensaje_cerrado text not null default '',
+  updated_at timestamptz default now()
+);
 alter table mesas enable row level security;
 alter table productos enable row level security;
 alter table pedidos enable row level security;

@@ -1,5 +1,8 @@
 "use client";
 import { useStore } from "@/lib/store";
+import { printElement, usePaperSize } from "@/lib/print";
+import { PaperSizeSelector } from "@/components/print/paper-selector";
+import { TicketCocinaPrint } from "@/components/print/ticket-cocina";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ESTADOS_COLOR, ESTADOS_LABEL } from "@/types";
@@ -7,7 +10,16 @@ import { formatDate } from "@/lib/utils";
 import { useEffect, useState } from "react";
 
 export default function CocinaPage() {
-  const { pedidos, avanzarPedido } = useStore();
+  const { pedidos, avanzarPedido, ticketsCocina, updateTicketCocina } = useStore();
+  const [paper, setPaper] = usePaperSize();
+  const ticketDe = (p: (typeof pedidos)[number]) =>
+    ticketsCocina.find((tk) => tk.id === p.ticketCocinaId) || ticketsCocina.find((tk) => tk.pedidoId === p.id) || null;
+  const printTicket = (pedidoId: string) => {
+    const tk = ticketsCocina.find((x) => x.pedidoId === pedidoId);
+    if (!tk) return;
+    printElement(`print-cocina-${tk.id}`, paper);
+    updateTicketCocina(tk.id, { impresoEn: new Date().toISOString(), reimpresiones: tk.impresoEn ? tk.reimpresiones + 1 : 0 });
+  };
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -49,6 +61,7 @@ export default function CocinaPage() {
     <div className="space-y-5">
       <div className="flex flex-col md:flex-row justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Cocina</h1>
+        <PaperSizeSelector value={paper} onChange={setPaper} />
         <div className="flex gap-2 text-xs">
           <span className="bg-amber-100 border border-amber-200 px-3 py-1 rounded-full font-medium tracking-tight tabular-nums">{pendientes.length} pendientes</span>
           <span className="bg-orange-100 border border-orange-200 px-3 py-1 rounded-full font-medium tracking-tight tabular-nums">{enPrep.length} en preparacion</span>
@@ -61,7 +74,7 @@ export default function CocinaPage() {
           <h2 className="font-semibold tracking-tight flex items-center gap-2">Pendientes <span className="bg-[#1d1d1f] text-white text-xs px-2 py-0.5 rounded-full tabular-nums">{pendientes.length}</span></h2>
           {pendientes.length === 0 && <p className="text-sm text-zinc-400 bg-white border border-dashed rounded-2xl p-4 text-center">Sin pendientes</p>}
           {pendientes.map((p) => (
-            <CardPedido key={p.id} p={p} actions={<><Button size="sm" onClick={() => avanzarPedido(p.id, { estado: "en_preparacion" })}>Cocinar</Button><Button size="sm" variant="outline" onClick={() => avanzarPedido(p.id, { estado: "cancelado" })}>Cancelar</Button></>} />
+            <CardPedido key={p.id} p={p} actions={<>{ticketDe(p) && <Button size="sm" variant="secondary" onClick={() => printTicket(p.id)}>Imprimir cocina {paper}</Button>}<Button size="sm" onClick={() => avanzarPedido(p.id, { estado: "en_preparacion" })}>Cocinar</Button><Button size="sm" variant="outline" onClick={() => avanzarPedido(p.id, { estado: "cancelado" })}>Cancelar</Button></>} />
           ))}
         </div>
 
@@ -69,7 +82,7 @@ export default function CocinaPage() {
           <h2 className="font-semibold tracking-tight">En preparacion</h2>
           {enPrep.length === 0 && <p className="text-sm text-zinc-400 bg-white border border-dashed rounded-2xl p-4 text-center">Nada en preparacion</p>}
           {enPrep.map((p) => (
-            <CardPedido key={p.id} p={p} actions={<><Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => avanzarPedido(p.id, { estado: "listo" })}>Listo</Button><Button size="sm" variant="outline" onClick={() => avanzarPedido(p.id, { estado: "pendiente" })}>Devolver</Button></>} />
+            <CardPedido key={p.id} p={p} actions={<>{ticketDe(p) && <Button size="sm" variant="secondary" onClick={() => printTicket(p.id)}>Reimprimir cocina {paper}</Button>}<Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => avanzarPedido(p.id, { estado: "listo" })}>Listo</Button><Button size="sm" variant="outline" onClick={() => avanzarPedido(p.id, { estado: "pendiente" })}>Devolver</Button></>} />
           ))}
         </div>
 
@@ -81,6 +94,11 @@ export default function CocinaPage() {
           ))}
         </div>
       </div>
+      {ticketsCocina.map((tk) => (
+        <div key={tk.id} className="hidden print:block">
+          <TicketCocinaPrint ticket={tk} paper={paper} />
+        </div>
+      ))}
     </div>
   );
 }

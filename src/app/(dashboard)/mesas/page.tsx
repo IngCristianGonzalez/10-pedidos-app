@@ -134,7 +134,7 @@ export default function MesasPage() {
                 <div className="hidden print:block">
                   <QRMesaPrint numero={m.numero} url={`${typeof window !== "undefined" ? window.location.origin : ""}/m/${m.numero}`} />
                 </div>
-                <div id={`print-qr-${m.numero}`} className="hidden">
+                <div id={`print-qr-${m.numero}`} className="hidden print:block">
                   <QRMesaPrint numero={m.numero} url={`${typeof window !== "undefined" ? window.location.origin : ""}/m/${m.numero}`} />
                 </div>
                 {isAdmin && (
@@ -150,7 +150,7 @@ export default function MesasPage() {
       </div>
 
       {/* batch print hidden */}
-      <div id="print-qr-batch" className="hidden">
+      <div id="print-qr-batch" className="hidden print:block">
         <div className="grid grid-cols-2 gap-4 p-4">
           {selectedMesas.length > 0 ? selectedMesas.map((m) => (
             <div key={m.id} className="break-inside-avoid border p-2">

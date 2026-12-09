@@ -64,7 +64,7 @@ export function useNegocioConfig() {
       const sb = getSupabase();
       if (sb && isSupabaseConfigured) {
         try {
-          const { data, error } = await sb.from("negocio_config").select("*").eq("id", "gigi").single();
+          const { data, error } = await sb.from("negocio_config").select("*").eq("id", "gigi").maybeSingle();
           if (!cancel && !error && data) {
             setDatos(rowADatos(data as NegocioRow));
             setCargando(false);

@@ -5,7 +5,8 @@ import { formatCOP, formatDate } from "@/lib/utils";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FacturaPrint } from "@/components/print/factura";
-import { printElement } from "@/lib/print";
+import { printElement, usePaperSize } from "@/lib/print";
+import { PaperSizeSelector } from "@/components/print/paper-selector";
 
 
 export default function ReportesPage() {
@@ -83,6 +84,7 @@ export default function ReportesPage() {
     URL.revokeObjectURL(url);
   };
 
+  const [paper, setPaper] = usePaperSize();
   const handlePrint = () => window.print();
 
   return (
@@ -155,7 +157,7 @@ export default function ReportesPage() {
           </Card>
 
           <Card>
-            <CardHeader><p className="font-semibold tracking-tight">Facturas {filtro} {facturasFiltradas.length}</p><div className="flex gap-1"><Button size="sm" variant="outline" onClick={exportCSVFacturas}>CSV Facturas</Button></div></CardHeader>
+            <CardHeader><p className="font-semibold tracking-tight">Facturas {filtro} {facturasFiltradas.length}</p><div className="flex gap-1"><Button size="sm" variant="outline" onClick={exportCSVFacturas}>CSV Facturas</Button><PaperSizeSelector value={paper} onChange={setPaper} /></div></CardHeader>
             <CardContent className="space-y-2 max-h-[320px] overflow-auto">
               {facturasFiltradas.length === 0 && <p className="text-sm text-zinc-400 text-center py-4">Sin facturas cobra en caja para generar</p>}
               {facturasFiltradas.map((f) => (
@@ -164,10 +166,10 @@ export default function ReportesPage() {
                     <p className="font-medium text-sm tracking-tight">{f.consecutivo} Mesa {f.numeroMesa} • {f.pedidoId}</p>
                     <p className="text-xs text-zinc-500">{formatDate(f.createdAt)} {f.medioPago} {formatCOP(f.total)}</p>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => { setFacturaSel(f.id); setTimeout(() => printElement("print-factura"), 100); }}>Reimprimir</Button>
+                  <Button size="sm" variant="outline" onClick={() => { setFacturaSel(f.id); setTimeout(() => printElement("print-factura", paper), 150); }}>Reimprimir {paper}</Button>
                 </div>
               ))}
-              {facturaSel && facturas.find((f) => f.id === facturaSel) && <div className="hidden"><FacturaPrint factura={facturas.find((f) => f.id === facturaSel)!} /></div>}
+              {facturaSel && facturas.find((f) => f.id === facturaSel) && <div className="hidden print:block"><FacturaPrint factura={facturas.find((f) => f.id === facturaSel)!} paper={paper} /></div>}
             </CardContent>
           </Card>
 

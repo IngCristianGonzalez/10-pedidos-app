@@ -37,7 +37,7 @@ export async function PATCH(req: Request) {
     const parsed = BodySchema.parse(await req.json());
     const sb = getSupabaseAdmin();
 
-    const { data: prevRow, error: prevErr } = await sb.from("pedidos").select("*").eq("id", parsed.id).single();
+    const { data: prevRow, error: prevErr } = await sb.from("pedidos").select("*").eq("id", parsed.id).maybeSingle();
     if (prevErr || !prevRow) return NextResponse.json({ ok: false, error: "Pedido no encontrado" }, { status: 404 });
     const prev = mapPedido(prevRow as unknown as PedidoRow);
     const next = parsed.estado as EstadoPedido;
@@ -90,12 +90,12 @@ export async function PATCH(req: Request) {
       .update(update)
       .eq("id", prev.id)
       .select("*")
-      .single();
+      .maybeSingle();
     if (uErr || !updated) return NextResponse.json({ ok: false, error: "No se pudo actualizar" }, { status: 500 });
 
     // Al pagar o cancelar se libera la mesa si no quedan activos
     if ((next === "pagado" || next === "cancelado") && prev.mesaId) {
-      const { data: mesaRow } = await sb.from("mesas").select("*").eq("id", prev.mesaId).single();
+      const { data: mesaRow } = await sb.from("mesas").select("*").eq("id", prev.mesaId).maybeSingle();
       if (mesaRow) {
         const mesa = mapMesa(mesaRow as unknown as MesaRow);
         const restantes = mesa.pedidoActivoIds.filter((x) => x !== prev.id);
@@ -130,12 +130,12 @@ export async function DELETE(req: Request) {
     const id = searchParams.get("id") || "";
     if (!id) return NextResponse.json({ ok: false, error: "Falta id" }, { status: 400 });
     const sb = getSupabaseAdmin();
-    const { data: prevRow } = await sb.from("pedidos").select("*").eq("id", id).single();
+    const { data: prevRow } = await sb.from("pedidos").select("*").eq("id", id).maybeSingle();
     const prev = prevRow ? mapPedido(prevRow as unknown as PedidoRow) : null;
     const { error } = await sb.from("pedidos").delete().eq("id", id);
     if (error) return NextResponse.json({ ok: false, error: "No se pudo eliminar" }, { status: 500 });
     if (prev?.mesaId) {
-      const { data: mesaRow } = await sb.from("mesas").select("*").eq("id", prev.mesaId).single();
+      const { data: mesaRow } = await sb.from("mesas").select("*").eq("id", prev.mesaId).maybeSingle();
       if (mesaRow) {
         const mesa = mapMesa(mesaRow as unknown as MesaRow);
         const restantes = mesa.pedidoActivoIds.filter((x) => x !== id);

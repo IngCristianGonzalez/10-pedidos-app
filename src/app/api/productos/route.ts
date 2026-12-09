@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     const parsed = ProductoSchema.parse(await req.json());
     const sb = getSupabaseAdmin();
     const row = toProductoRow({ ...parsed, createdAt: parsed.createdAt || new Date().toISOString() });
-    const { data, error } = await sb.from("productos").insert(row).select("*").single();
+    const { data, error } = await sb.from("productos").insert(row).select("*").maybeSingle();
     if (error || !data) return NextResponse.json({ ok: false, error: "No se pudo crear" }, { status: 500 });
     return NextResponse.json({ ok: true, data: mapProducto(data as Parameters<typeof mapProducto>[0]) }, { status: 201 });
   } catch (e: unknown) {
@@ -52,7 +52,7 @@ export async function PATCH(req: Request) {
   try {
     const parsed = PatchSchema.parse(await req.json());
     const sb = getSupabaseAdmin();
-    const { data, error } = await sb.from("productos").update(parsed.patch).eq("id", parsed.id).select("*").single();
+    const { data, error } = await sb.from("productos").update(parsed.patch).eq("id", parsed.id).select("*").maybeSingle();
     if (error || !data) return NextResponse.json({ ok: false, error: "No se pudo actualizar" }, { status: 500 });
     return NextResponse.json({ ok: true, data: mapProducto(data as Parameters<typeof mapProducto>[0]) });
   } catch (e: unknown) {

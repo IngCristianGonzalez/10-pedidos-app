@@ -18,7 +18,7 @@ export async function PATCH(req: Request) {
     if (parsed.reimpresiones !== undefined) row.reimpresiones = parsed.reimpresiones;
     if (Object.keys(row).length === 0) return NextResponse.json({ ok: false, error: "Nada que actualizar" }, { status: 400 });
     const sb = getSupabaseAdmin();
-    const { data, error } = await sb.from("tickets_cocina").update(row).eq("id", parsed.id).select("*").single();
+    const { data, error } = await sb.from("tickets_cocina").update(row).eq("id", parsed.id).select("*").maybeSingle();
     if (error || !data) return NextResponse.json({ ok: false, error: "No se pudo actualizar" }, { status: 500 });
     return NextResponse.json({ ok: true, data: mapTicket(data as Parameters<typeof mapTicket>[0]) });
   } catch (e: unknown) {

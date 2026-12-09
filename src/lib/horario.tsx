@@ -28,7 +28,7 @@ async function loadShared(): Promise<HorarioConfig | null> {
   try {
     const sb = getSupabase();
     if (!sb || !isSupabaseConfigured) return null;
-    const { data, error } = await sb.from("negocio_horario").select("*").eq("id", "gigi").single();
+    const { data, error } = await sb.from("negocio_horario").select("*").eq("id", "gigi").maybeSingle();
     if (error || !data) return null;
     const row = data as { horarios: unknown; cerrado_temporal: boolean | null; mensaje_cerrado: string | null };
     if (!Array.isArray(row.horarios)) return null;

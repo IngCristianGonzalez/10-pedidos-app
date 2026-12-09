@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       .from("mesas")
       .insert(toMesaRow({ ...parsed, pedidoActivoIds: [], updatedAt: now }))
       .select("*")
-      .single();
+      .maybeSingle();
     if (error || !data) return NextResponse.json({ ok: false, error: "No se pudo crear" }, { status: 500 });
     return NextResponse.json({ ok: true, data: mapMesa(data as Parameters<typeof mapMesa>[0]) }, { status: 201 });
   } catch (e: unknown) {
@@ -54,7 +54,7 @@ export async function PATCH(req: Request) {
       .update({ ...parsed.patch, updated_at: new Date().toISOString() })
       .eq("id", parsed.id)
       .select("*")
-      .single();
+      .maybeSingle();
     if (error || !data) return NextResponse.json({ ok: false, error: "No se pudo actualizar" }, { status: 500 });
     return NextResponse.json({ ok: true, data: mapMesa(data as Parameters<typeof mapMesa>[0]) });
   } catch (e: unknown) {

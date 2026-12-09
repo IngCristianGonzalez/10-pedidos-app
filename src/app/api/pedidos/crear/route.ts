@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     const parsed = BodySchema.parse(body);
     const sb = getSupabaseAdmin();
 
-    const { data: mesaRow, error: mesaErr } = await sb.from("mesas").select("*").eq("numero", parsed.mesa).single();
+    const { data: mesaRow, error: mesaErr } = await sb.from("mesas").select("*").eq("numero", parsed.mesa).maybeSingle();
     if (mesaErr || !mesaRow) return NextResponse.json({ ok: false, error: "Mesa no existe" }, { status: 404 });
     const mesa = mapMesa(mesaRow as unknown as MesaRow);
 
@@ -57,7 +57,11 @@ export async function POST(req: Request) {
       updatedAt: now,
     });
     const { error: pErr } = await sb.from("pedidos").insert(pedidoRow);
-    if (pErr) return NextResponse.json({ ok: false, error: "No se pudo crear el pedido" }, { status: 500 });
+    if (pErr) {
+      // 42501 = RLS: la key del servidor no es service_role (¿anon/publishable en SUPABASE_SERVICE_ROLE_KEY?)
+      console.error("[pedidos/crear] insert pedidos:", pErr.code, pErr.message, pErr.details ?? "");
+      return NextResponse.json({ ok: false, error: "No se pudo crear el pedido" }, { status: 500 });
+    }
 
     const ticketRow = toTicketRow({
       id: ticketId,
@@ -70,14 +74,15 @@ export async function POST(req: Request) {
       reimpresiones: 0,
       createdAt: now,
     });
-    await sb.from("tickets_cocina").insert(ticketRow);
+    const { error: tErr } = await sb.from("tickets_cocina").insert(ticketRow);
+    if (tErr) console.error("[pedidos/crear] insert tickets_cocina:", tErr.code, tErr.message, tErr.details ?? "");
 
     // Ocupa mesa
     const ids = [...mesa.pedidoActivoIds, pedidoId];
     await sb.from("mesas").update({ estado: "ocupada", pedido_activo_ids: ids, updated_at: now }).eq("id", mesa.id);
 
-    const { data: created } = await sb.from("pedidos").select("*").eq("id", pedidoId).single();
-    const { data: createdTicket } = await sb.from("tickets_cocina").select("*").eq("id", ticketId).single();
+    const { data: created } = await sb.from("pedidos").select("*").eq("id", pedidoId).maybeSingle();
+    const { data: createdTicket } = await sb.from("tickets_cocina").select("*").eq("id", ticketId).maybeSingle();
     return NextResponse.json(
       { ok: true, data: { pedido: mapPedido(created as Parameters<typeof mapPedido>[0]), ticket: createdTicket ? mapTicket(createdTicket as Parameters<typeof mapTicket>[0]) : null } },
       { status: 201 }

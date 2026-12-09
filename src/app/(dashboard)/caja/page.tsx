@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { ESTADOS_COLOR, ESTADOS_LABEL, MedioPago } from "@/types";
 import { TicketCocinaPrint } from "@/components/print/ticket-cocina";
 import { FacturaPrint } from "@/components/print/factura";
-import { printElement } from "@/lib/print";
+import { printElement, usePaperSize } from "@/lib/print";
+import { PaperSizeSelector } from "@/components/print/paper-selector";
 import { AlertModal } from "@/components/ui/modal";
 import { useNegocioConfig } from "@/lib/transferencia";
 
@@ -24,6 +25,7 @@ export default function CajaPage() {
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [qrOk, setQrOk] = useState(true);
   const ticketRef = useRef<HTMLDivElement>(null);
+  const [paper, setPaper] = usePaperSize();
 
   const filtrados = pedidos.filter((p) => !["pagado", "cancelado"].includes(p.estado));
   const totalPendiente = filtrados.reduce((a, p) => a + p.total, 0);
@@ -40,7 +42,7 @@ export default function CajaPage() {
       setUltimaFacturaId(selected.facturaId);
       setSelectedId(null);
       setEfectivoRecibido(0);
-      setTimeout(() => printElement("print-factura"), 200);
+      setTimeout(() => printElement("print-factura", paper), 350);
       return;
     }
     if (medio === "efectivo" && efectivoRecibido < selected.total) { setAlertMsg("Efectivo insuficiente el monto recibido es menor al total."); return; }
@@ -50,12 +52,13 @@ export default function CajaPage() {
     setUltimaFacturaId(r.factura?.id || null);
     setSelectedId(null);
     setEfectivoRecibido(0);
-    setTimeout(() => printElement("print-factura"), 200);
+    setTimeout(() => printElement("print-factura", paper), 350);
   };
 
   const handlePrint = () => {
-    if (ultimaFacturaId) printElement("print-factura");
-    else if (selected) printElement("print-factura");
+    // Con factura generada se imprime la factura; sin ella, el preview del pedido seleccionado.
+    if (ultimaFacturaId) printElement("print-factura", paper);
+    else if (selected) printElement("print-factura-preview", paper);
   };
 
   const handlePrepagoTransferencia = async () => {
@@ -72,7 +75,7 @@ export default function CajaPage() {
   const handlePrintCocina = (ticketId: string) => {
     setTicketCocinaId(ticketId);
     setTimeout(() => {
-      printElement("print-cocina");
+      printElement(`print-cocina-${ticketId}`, paper);
       const t = ticketsCocina.find((x) => x.id === ticketId);
       if (t) updateTicketCocina(ticketId, { impresoEn: new Date().toISOString(), reimpresiones: t.impresoEn ? t.reimpresiones + 1 : 0 });
     }, 100);
@@ -82,7 +85,10 @@ export default function CajaPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Caja</h1>
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Caja</h1>
+        <PaperSizeSelector value={paper} onChange={setPaper} />
+      </div>
 
       <div className="grid md:grid-cols-3 gap-3">
         <Card className="bg-black text-white">
@@ -118,7 +124,7 @@ export default function CajaPage() {
                   <p className="font-medium text-sm">Mesa {t.numeroMesa} {t.pedidoId}</p>
                   <p className="text-xs text-zinc-500">{t.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(" • ")} • {formatDate(t.createdAt)}</p>
                 </div>
-                <Button size="sm" onClick={() => handlePrintCocina(t.id)}>Imprimir cocina</Button>
+                <Button size="sm" onClick={() => handlePrintCocina(t.id)}>Imprimir cocina {paper}</Button>
               </div>
             ))}
           </CardContent>
@@ -238,7 +244,7 @@ export default function CajaPage() {
                   ) : (
                     <Button className="flex-1" size="lg" onClick={handleCobrar}>Cobrar {formatCOP(selected.total)}</Button>
                   )}
-                  <Button variant="outline" onClick={handlePrint}>Ticket</Button>
+                  <Button variant="outline" onClick={handlePrint}>Imprimir ticket/factura</Button>
                 </div>
                 <Button variant="ghost" className="w-full" onClick={() => setSelectedId(null)}>Cancelar</Button>
               </>
@@ -248,13 +254,11 @@ export default function CajaPage() {
       </div>
 
       {/* Ticket cocina printable (solo caja) */}
-      <div className="hidden print:block">
-        {ticketsCocina.map((t) => (
-          <div key={t.id} className={ticketCocinaId === t.id ? "block" : "hidden"}>
-            <TicketCocinaPrint ticket={t} />
-          </div>
-        ))}
-      </div>
+      {ticketsCocina.map((t) => (
+        <div key={t.id} className="hidden print:block">
+          <TicketCocinaPrint ticket={t} paper={paper} />
+        </div>
+      ))}
       {selectedTicketCocina && (
         <div className="no-print bg-amber-50 border border-amber-200 rounded-xl p-3 flex justify-between items-center">
           <p className="text-sm">Ticket cocina para {selectedTicketCocina.pedidoId} Mesa {selectedTicketCocina.numeroMesa} {selectedTicketCocina.impresoEn ? `impreso ${formatDate(selectedTicketCocina.impresoEn)}` : "pendiente"}</p>
@@ -270,16 +274,16 @@ export default function CajaPage() {
           return (
             <div className="space-y-2">
               <p className="text-sm font-medium tracking-tight">Ultima factura {fac.consecutivo} generada Mesa {fac.numeroMesa}</p>
-              <FacturaPrint factura={fac} />
+              <FacturaPrint factura={fac} paper={paper} />
               <div className="flex gap-2 no-print">
-                <Button size="sm" variant="outline" onClick={() => printElement("print-factura")}>Reimprimir factura</Button>
+                <Button size="sm" variant="outline" onClick={() => printElement("print-factura", paper)}>Reimprimir factura {paper}</Button>
                 <Button size="sm" variant="ghost" onClick={() => setUltimaFacturaId(null)}>Cerrar</Button>
               </div>
             </div>
           );
         })()
       ) : selected ? (
-        <div id="print-factura-preview" ref={ticketRef} className="bg-white border rounded-xl p-6 max-w-[360px] mx-auto">
+        <div id="print-factura-preview" ref={ticketRef} className="bg-white border rounded-xl p-6 font-mono max-w-[360px] mx-auto" style={{ width: paper }}>
           <div className="text-center border-b border-dashed pb-3 mb-3">
             <p className="font-bold text-lg tracking-tight text-[#FF6B00]">GIGI PAPAS</p>
             <p className="text-xs tracking-widest">COMIDAS RAPIDAS</p>
