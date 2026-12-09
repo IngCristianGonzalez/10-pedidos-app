@@ -287,7 +287,6 @@ export default function CajaPage() {
           <div className="text-center border-b border-dashed pb-3 mb-3">
             <p className="font-bold text-lg tracking-tight text-[#FF6B00]">GIGI PAPAS</p>
             <p className="text-xs tracking-widest">COMIDAS RAPIDAS</p>
-            <p className="text-xs text-zinc-500">Preview factura genera al cobrar</p>
             <p className="text-xs">Pedido: {selected.id} • Mesa {selected.mesa}</p>
             <p className="text-xs text-zinc-400">{formatDate(selected.createdAt)}</p>
           </div>
