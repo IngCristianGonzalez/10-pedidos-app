@@ -47,9 +47,13 @@ export function printElement(id: string, paper: PaperSize = "80mm") {
   }
   document.getElementById("print-frame")?.remove();
 
+  // Ancho REAL imprimible: bobina 58mm imprime ~48mm, bobina 80mm ~72mm.
+  // Mandar el ticket al ancho de bobina completo lo recorta por el borde.
+  const printable = paper === "58mm" ? "48mm" : "72mm";
+
   const iframe = document.createElement("iframe");
   iframe.id = "print-frame";
-  iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  iframe.style.cssText = `position:fixed;right:0;bottom:0;width:${paper};height:auto;min-height:60mm;border:0;visibility:hidden`;
   document.body.appendChild(iframe);
 
   const cleanup = () => iframe.remove();
@@ -71,9 +75,9 @@ export function printElement(id: string, paper: PaperSize = "80mm") {
   const style = doc.createElement("style");
   style.textContent = `
     @page { size: ${paper} auto; margin: 0; }
-    html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    html, body { width: ${paper} !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    #${id} { width: ${paper} !important; max-width: none !important; margin: 0 !important; padding: 2mm !important; box-sizing: border-box !important; font-family: "Courier New", ui-monospace, monospace !important; }
+    #${id} { width: ${printable} !important; max-width: none !important; margin: 0 auto !important; padding: 2mm !important; box-sizing: border-box !important; font-family: "Courier New", ui-monospace, monospace !important; }
   `;
   doc.head.appendChild(style);
 
