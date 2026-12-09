@@ -20,6 +20,15 @@ export function FacturaPrint({
       style={{ width: paper, maxWidth: "none", padding: small ? "6px" : "12px", fontSize: small ? "10px" : "11px" }}
     >
       <div className="text-center border-b border-black pb-2 mb-2">
+        <div className="flex justify-center mb-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/logo-gigi.jpeg"
+            alt="Gigi Papas"
+            style={{ width: small ? "12mm" : "16mm", height: small ? "12mm" : "16mm", objectFit: "cover" }}
+            className="rounded-full border-2 border-[#FF6B00]"
+          />
+        </div>
         <p className="font-bold tracking-tight text-[#FF6B00]" style={{ fontSize: small ? "14px" : "16px" }}>GIGI PAPAS</p>
         <p className="text-[10px] tracking-widest">COMIDAS RAPIDAS</p>
         <p className="text-[9px]">NIT 900.000.000 Dir por definir Tel 300 000 0000</p>
