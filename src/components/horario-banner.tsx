@@ -2,6 +2,18 @@
 import { useEffect, useState } from "react";
 import { useHorario, countdownParts, horarioResumen } from "@/lib/horario";
 
+/** Baja al menú en la misma página si existe; si no (inicio/login), va al menú público. */
+function irAlMenu(onLocal?: () => void) {
+  const el = document.getElementById("menu");
+  if (el) {
+    onLocal?.();
+    setTimeout(() => el.scrollIntoView({ behavior: "smooth" }), 50);
+  } else {
+    window.location.href = "/m/1";
+  }
+  return el;
+}
+
 export function HorarioBanner() {
   const { isOpen, nextOpen, horarios, cerradoTemporal, mensajeCerrado } = useHorario();
   const [now, setNow] = useState(new Date());
@@ -17,7 +29,7 @@ export function HorarioBanner() {
       <div className="bg-[#0A0A0A] text-white px-4 py-2 flex items-center justify-between text-xs">
         <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />Abierto</span>
         <span className="text-white/60 hidden sm:inline">{horarioResumen(horarios)}</span>
-        <a href="#menu" className="bg-[#FF6B00] px-4 py-1.5 rounded-full font-bold text-white">Ver menú</a>
+        <button type="button" onClick={() => irAlMenu()} className="bg-[#FF6B00] px-4 py-1.5 rounded-full font-bold text-white">Ver menú</button>
       </div>
     );
   }
@@ -73,7 +85,7 @@ export function HorarioBanner() {
             </div>
           )}
           <p className="text-xs text-zinc-400 mt-4">{horarioResumen(horarios)}</p>
-          <button onClick={() => { setDismissed(true); setTimeout(() => document.getElementById("menu")?.scrollIntoView({ behavior: "smooth" }), 100); }} className="inline-block mt-5 bg-[#FF6B00] text-white px-6 py-2.5 rounded-full font-bold hover:bg-[#E55F00] transition w-full">Ver menú abajo</button>
+          <button onClick={() => irAlMenu(() => setDismissed(true))} className="inline-block mt-5 bg-[#FF6B00] text-white px-6 py-2.5 rounded-full font-bold hover:bg-[#E55F00] transition w-full">Ver menú abajo</button>
         </div>
       </div>
     </div>
