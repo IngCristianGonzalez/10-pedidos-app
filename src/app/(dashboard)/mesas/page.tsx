@@ -13,6 +13,8 @@ import { useAuth } from "@/lib/auth";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 import { QRMesaPrint } from "@/components/print/qr-mesa";
 import { printElement } from "@/lib/print";
+import { driver } from "driver.js";
+import "driver.js/dist/driver.css";
 
 const ESTADO_MESA_BG: Record<EstadoMesa, string> = {
   disponible: "bg-emerald-500 hover:bg-emerald-600",
@@ -74,7 +76,6 @@ export default function MesasPage() {
   const [mesaSelId, setMesaSelId] = useState<string | null>(null);
   const [editCap, setEditCap] = useState<string | null>(null);
   const [editCapError, setEditCapError] = useState("");
-  const [showHelp, setShowHelp] = useState(false);
   const toggleSelect = (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const selectedMesas = mesas.filter((m) => selected.has(m.id));
   const mesaSel = mesas.find((m) => m.id === mesaSelId) || null;
@@ -112,6 +113,25 @@ export default function MesasPage() {
     setConfirmMesa(m);
   };
 
+  const startTour = () => {
+    const d = driver({
+      showProgress: true,
+      nextBtnText: "Siguiente",
+      prevBtnText: "Anterior",
+      doneBtnText: "Listo",
+      steps: [
+        { element: "#mesas-plano", popover: { title: "Tu salón a simple vista", description: "Aquí ves todas las mesas como en el local. Toca una para ver sus detalles. Las sillas alrededor indican cuántas personas caben.", side: "bottom" } },
+        { element: "#mesas-leyenda", popover: { title: "Colores que hablan", description: "Verde = libre, naranja = ocupada, gris = reservada. Así sabes de un vistazo qué mesas están disponibles.", side: "top" } },
+        { element: "#mesas-detalle", popover: { title: "Detalles de la mesa", description: "Al elegir una mesa, aquí ves cuántas personas caben, qué se está consumiendo y el total. Todo lo importante en un solo lugar.", side: "left" } },
+        { element: "#mesas-capacidad", popover: { title: "¿Más sillas? Ajusta aquí", description: "Usa − y + para cambiar la cantidad de personas y pulsa Guardar. El dibujo de la mesa se actualiza al instante.", side: "left" } },
+        { element: "#mesas-acciones", popover: { title: "Acciones rápidas", description: "Cambia si la mesa está libre u ocupada, copia el enlace para compartirlo o imprime su código QR. Todo a un clic.", side: "left" } },
+        { element: "#mesas-qr", popover: { title: "Código para pedir", description: "Este código lo pones en la mesa. Tus clientes lo escanean y piden desde su celular, sin esperar al mesero.", side: "left" } },
+        { element: "#mesas-barra-superior", popover: { title: "Acciones del salón", description: "Desde aquí puedes agregar mesas nuevas, seleccionar varias y imprimir sus códigos todos a la vez. Rápido y práctico.", side: "bottom" } },
+      ],
+    });
+    d.drive();
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col md:flex-row justify-between gap-3">
@@ -119,13 +139,13 @@ export default function MesasPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Mesas</h1>
           <button
             type="button"
-            onClick={() => setShowHelp(true)}
+            onClick={() => startTour()}
             aria-label="Guía de Mesas"
             title="Guía de Mesas"
             className="h-7 w-7 rounded-full bg-black text-white text-sm font-black flex items-center justify-center hover:bg-zinc-800"
           >?</button>
         </div>
-        <div className="flex gap-2 self-start items-center flex-wrap">
+        <div id="mesas-barra-superior" className="flex gap-2 self-start items-center flex-wrap">
           <span className="text-xs bg-zinc-900 text-white px-3 py-1.5 rounded-full tabular-nums">{mesas.length} mesas</span>
           <span className="text-xs bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full tabular-nums">{mesas.filter((m) => m.estado === "disponible").length} disponibles</span>
           <span className="text-xs bg-orange-50 border border-orange-200 px-3 py-1.5 rounded-full tabular-nums">{mesas.filter((m) => m.estado === "ocupada").length} ocupadas</span>
@@ -163,8 +183,9 @@ export default function MesasPage() {
       )}
 
       <div className="grid lg:grid-cols-[1fr_340px] gap-4 items-start">
+        <div className="space-y-0">
         {/* ===== Plano / maqueta del local ===== */}
-        <div className="overflow-hidden rounded-3xl border-2 border-black/15 bg-[#f7f2e7] shadow-inner">
+        <div id="mesas-plano" className="overflow-hidden rounded-3xl border-2 border-black/15 bg-[#f7f2e7] shadow-inner">
           {/* barra / cocina */}
           <div className="flex items-center justify-between bg-[#1d1d1f] px-4 py-2.5 text-white">
             <span className="text-[11px] font-black tracking-[0.25em]">COCINA · BARRA</span>
@@ -218,8 +239,19 @@ export default function MesasPage() {
           </div>
         </div>
 
+        <div id="mesas-leyenda" className="mt-3 rounded-xl border border-black/10 bg-white px-3 py-2.5 shadow-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 tracking-tight">
+            <span className="font-semibold">Leyenda:</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-emerald-500" /> Disponible</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-[#FF6B00]" /> Ocupada</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-zinc-400" /> Reservada</span>
+            <span className="text-xs text-zinc-400">Marca “QR” para imprimir varios.</span>
+          </div>
+        </div>
+      </div>
+
         {/* ===== Detalle de la mesa tocada ===== */}
-        <Card className="overflow-hidden">
+        <Card id="mesas-detalle" className="overflow-hidden">
           <CardHeader className="flex flex-row justify-between items-center border-b border-black/[0.06]">
             <p className="font-semibold tracking-tight text-lg">{mesaSel ? `Mesa ${mesaSel.numero}` : "Detalle de mesa"}</p>
             {mesaSel && <Badge className={ESTADOS_MESA_COLOR[mesaSel.estado]}>{ESTADOS_MESA_LABEL[mesaSel.estado]}</Badge>}
@@ -244,7 +276,7 @@ export default function MesasPage() {
                   </div>
                 </div>
                 {/* Editor de capacidad: UX visible, stepper +/- con guardado explícito */}
-                <div className="rounded-xl border border-[#FF6B00]/20 bg-amber-50/50 p-3">
+                <div id="mesas-capacidad" className="rounded-xl border border-[#FF6B00]/20 bg-amber-50/50 p-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold tracking-tight">Ajustar capacidad</p>
@@ -312,13 +344,13 @@ export default function MesasPage() {
                   <p className="rounded-xl border border-dashed p-3 text-center text-xs text-zinc-400">Sin pedidos activos, mesa lista para QR</p>
                 )}
 
-                <div className="flex justify-center rounded-2xl border border-black/[0.06] bg-white p-3">
+                <div id="mesas-qr" className="flex justify-center rounded-2xl border border-black/[0.06] bg-white p-3">
                   <QRCodeSVG value={urlMesa(mesaSel.numero)} size={120} level="H" />
                 </div>
                 <p className="break-all text-center text-[11px] tracking-wide text-zinc-500">/m/{mesaSel.numero}</p>
                 <p className="text-xs text-zinc-400">Actualizado {formatDate(mesaSel.updatedAt)}</p>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div id="mesas-acciones" className="grid grid-cols-2 gap-2">
                   <Button size="sm" variant="outline" onClick={() => handleToggle(mesaSel)}>Cambiar estado</Button>
                   <Button size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(urlMesa(mesaSel.numero))}>Copiar link</Button>
                   <Button size="sm" variant="ghost" className="border border-[#FF6B00]/20 hover:bg-orange-50" onClick={() => printElement(`print-qr-${mesaSel.numero}`)}>Imprimir QR con marca</Button>
@@ -358,17 +390,7 @@ export default function MesasPage() {
         </div>
       </div>
 
-      <Card className="border-[#FF6B00]/20 bg-orange-50/50">
-        <CardContent className="pt-4">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 tracking-tight">
-            <span className="font-semibold">Leyenda:</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-emerald-500" /> Disponible</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-[#FF6B00]" /> Ocupada</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-zinc-400" /> Reservada</span>
-            <span className="text-xs text-zinc-400">Marca “QR” en la mesa para imprimir varios códigos.</span>
-          </div>
-        </CardContent>
-      </Card>
+
       <ConfirmModal
         open={!!confirmMesa}
         onClose={() => setConfirmMesa(null)}
@@ -377,51 +399,7 @@ export default function MesasPage() {
         description="Se eliminará la mesa y su QR. Esta acción no se puede deshacer."
       />
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title={alertTitle} description={alertMsg ?? ""} />
-      {/* Guía del módulo Mesas */}
-      {showHelp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowHelp(false)} aria-hidden />
-          <div className="relative w-full max-w-lg rounded-[20px] bg-white shadow-2xl border border-black/10 overflow-hidden max-h-[85vh] flex flex-col">
-            <div className="bg-[#0A0A0A] px-5 py-4 flex items-center gap-3 shrink-0">
-              <span className="h-9 w-9 rounded-full bg-white text-black flex items-center justify-center font-black">?</span>
-              <div>
-                <p className="text-white font-black tracking-tight leading-none">Guía — Mesas</p>
-                <p className="text-white/60 text-[11px] tracking-widest uppercase">Módulo de mesas</p>
-              </div>
-              <button onClick={() => setShowHelp(false)} className="ml-auto text-white/60 hover:text-white text-xl leading-none px-2">×</button>
-            </div>
-            <div className="overflow-auto px-5 py-4 space-y-4 text-sm leading-relaxed">
-              <div>
-                <p className="font-bold">1. Plano</p>
-                <p className="text-zinc-600">Toca una mesa del plano para seleccionarla. El color indica el estado: <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500 inline-block"/> disponible</span>, <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-[#FF6B00] inline-block"/> ocupada</span>, <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-zinc-400 inline-block"/> reservada.</span> Las sillas alrededor reflejan la capacidad.</p>
-              </div>
-              <div>
-                <p className="font-bold">2. Detalle de la mesa</p>
-                <p className="text-zinc-600">A la derecha (o abajo en móvil) ves capacidad, pedidos activos y total. El QR abre <code className="bg-zinc-100 px-1 rounded">/m/{"{numero}"}</code> para que el cliente pida sin mesero.</p>
-              </div>
-              <div>
-                <p className="font-bold">3. Capacidad</p>
-                <p className="text-zinc-600">En “Ajustar capacidad” usa <b>− / +</b> y luego <b>Guardar</b>. Cambia las sillas del plano y se guarda en Supabase. Rango 1–12.</p>
-              </div>
-              <div>
-                <p className="font-bold">4. Estado</p>
-                <p className="text-zinc-600"><b>Cambiar estado</b> rota entre disponible → ocupada → reservada. Se sincroniza con los pedidos (al pagar, la mesa vuelve a disponible si no quedan activos).</p>
-              </div>
-              <div>
-                <p className="font-bold">5. QR y enlaces</p>
-                <p className="text-zinc-600"><b>Copiar link</b> copia el enlace de la mesa. <b>Imprimir QR con marca</b> imprime la tarjeta con logo. Marca la casilla <b>QR</b> en varias mesas y usa <b>Imprimir varios QR</b> arriba.</p>
-              </div>
-              <div>
-                <p className="font-bold">6. Crear / Eliminar</p>
-                <p className="text-zinc-600">Solo admin ve <b>+ Nueva mesa</b> (número único) y <b>Eliminar mesa</b>. No se puede eliminar una mesa con pedidos activos.</p>
-              </div>
-            </div>
-            <div className="px-5 pb-5 pt-3 flex justify-end border-t border-black/5 shrink-0">
-              <Button onClick={() => setShowHelp(false)} className="bg-[#FF6B00] hover:bg-[#E55F00]">Entendido</Button>
-            </div>
-          </div>
-        </div>
-      )}
+
     </div>
   );
 }
