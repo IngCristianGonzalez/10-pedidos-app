@@ -225,28 +225,7 @@ export default function MesasPage() {
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-zinc-50 p-2">
                     <p className="text-[10px] uppercase tracking-wide text-zinc-400">Capacidad</p>
-                    {editCap !== null ? (
-                      <div className="mt-1 space-y-1">
-                        <Select value={editCap} onChange={(e) => setEditCap(e.target.value)}>
-                          {[1,2,3,4,5,6,8,10,12].map((n) => <option key={n} value={String(n)}>{n}</option>)}
-                        </Select>
-                        {editCapError && <p className="text-[10px] text-red-600">{editCapError}</p>}
-                        <div className="flex gap-1">
-                          <Button size="sm" className="flex-1 h-7 text-xs" onClick={() => {
-                            const cap = parseInt(editCap, 10);
-                            if (!cap || cap < 1 || cap > 12) { setEditCapError("1-12"); return; }
-                            updateMesa(mesaSel.id, { capacidad: cap });
-                            setEditCap(null); setEditCapError("");
-                          }}>Guardar</Button>
-                          <Button size="sm" variant="outline" className="flex-1 h-7 text-xs" onClick={() => { setEditCap(null); setEditCapError(""); }}>Cancelar</Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-center gap-1">
-                        <span className="font-bold tabular-nums">{mesaSel.capacidad} pers.</span>
-                        <button type="button" title="Editar capacidad" onClick={() => setEditCap(String(mesaSel.capacidad))} className="rounded-full bg-white border border-black/10 px-2 py-1 text-xs font-bold text-zinc-600 hover:bg-zinc-50 hover:text-black">✎ Editar</button>
-                      </div>
-                    )}
+                    <p className="font-bold tabular-nums">{mesaSel.capacidad} pers.</p>
                   </div>
                   <div className="rounded-xl bg-zinc-50 p-2">
                     <p className="text-[10px] uppercase tracking-wide text-zinc-400">Pedidos</p>
@@ -256,6 +235,60 @@ export default function MesasPage() {
                     <p className="text-[10px] uppercase tracking-wide text-zinc-400">Total</p>
                     <p className="font-bold tabular-nums">{formatCOP(activosSel.reduce((a, p) => a + p.total, 0))}</p>
                   </div>
+                </div>
+                {/* Editor de capacidad: UX visible, stepper +/- con guardado explícito */}
+                <div className="rounded-xl border border-[#FF6B00]/20 bg-amber-50/50 p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold tracking-tight">Ajustar capacidad</p>
+                      <p className="text-[11px] text-zinc-500">Sillas alrededor de la mesa · 1 a 12 personas</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-8 p-0 text-lg"
+                        onClick={() => {
+                          const cur = editCap !== null ? parseInt(editCap, 10) : mesaSel.capacidad;
+                          const next = Math.max(1, cur - 1);
+                          setEditCap(String(next)); setEditCapError("");
+                        }}
+                        aria-label="Quitar una silla"
+                      >−</Button>
+                      <span className="w-10 text-center text-lg font-black tabular-nums">
+                        {editCap !== null ? editCap : mesaSel.capacidad}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-8 p-0 text-lg"
+                        onClick={() => {
+                          const cur = editCap !== null ? parseInt(editCap, 10) : mesaSel.capacidad;
+                          const next = Math.min(12, cur + 1);
+                          setEditCap(String(next)); setEditCapError("");
+                        }}
+                        aria-label="Agregar una silla"
+                      >+</Button>
+                    </div>
+                  </div>
+                  {editCap !== null && editCap !== String(mesaSel.capacidad) ? (
+                    <div className="mt-3 flex gap-2">
+                      <Button
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => {
+                          const cap = parseInt(editCap!, 10);
+                          if (!cap || cap < 1 || cap > 12) { setEditCapError("1 a 12"); return; }
+                          updateMesa(mesaSel.id, { capacidad: cap });
+                          setEditCap(null); setEditCapError("");
+                        }}
+                      >Guardar · {editCap} pers.</Button>
+                      <Button size="sm" variant="outline" onClick={() => { setEditCap(null); setEditCapError(""); }}>Cancelar</Button>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-zinc-400">Usa − / + y luego Guardar para actualizar el plano.</p>
+                  )}
+                  {editCapError && <p className="mt-1 text-xs text-red-600">{editCapError}</p>}
                 </div>
 
                 {activosSel.length > 0 ? (
