@@ -1,17 +1,63 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ESTADOS_MESA_COLOR, ESTADOS_MESA_LABEL, Mesa } from "@/types";
-import { formatDate } from "@/lib/utils";
+import { ESTADOS_MESA_COLOR, ESTADOS_MESA_LABEL, EstadoMesa, Mesa } from "@/types";
+import { formatCOP, formatDate } from "@/lib/utils";
 import { QRCodeSVG } from "qrcode.react";
 import { Input, Label, Select } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 import { QRMesaPrint } from "@/components/print/qr-mesa";
 import { printElement } from "@/lib/print";
+
+const ESTADO_MESA_BG: Record<EstadoMesa, string> = {
+  disponible: "bg-emerald-500 hover:bg-emerald-600",
+  ocupada: "bg-[#FF6B00] hover:bg-[#E55F00]",
+  reservada: "bg-zinc-400 hover:bg-zinc-500",
+};
+
+/** Mesa dibujada como maqueta redonda con sillas segun capacidad. */
+function MesaIcon({ mesa, activa, onClick }: { mesa: Mesa; activa: boolean; onClick: () => void }) {
+  const chairs = Array.from({ length: mesa.capacidad });
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Mesa ${mesa.numero}, ${ESTADOS_MESA_LABEL[mesa.estado]}`}
+      className="group relative mx-auto flex h-28 w-28 items-center justify-center"
+    >
+      {/* sillas alrededor */}
+      {chairs.map((_, i) => {
+        const angle = (360 / Math.max(mesa.capacidad, 1)) * i - 90;
+        return (
+          <span
+            key={i}
+            aria-hidden
+            className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-800/80 ring-1 ring-white"
+            style={{ transform: `translate(-50%,-50%) rotate(${angle}deg) translateY(-52px)` }}
+          />
+        );
+      })}
+      {/* mesa */}
+      <span
+        className={`relative flex h-20 w-20 flex-col items-center justify-center rounded-full text-white shadow-md ring-4 transition group-hover:scale-105 ${
+          ESTADO_MESA_BG[mesa.estado]
+        } ${activa ? "ring-black" : "ring-white/70"} ${mesa.estado === "ocupada" ? "animate-[mesaPulse_1.6s_ease-in-out_infinite]" : ""}`}
+      >
+        <span className="text-[10px] font-bold uppercase tracking-widest opacity-80">Mesa</span>
+        <span className="text-2xl font-black leading-none">{mesa.numero}</span>
+        <span className="mt-0.5 text-[10px] tabular-nums opacity-90">
+          {mesa.capacidad} pers.{mesa.pedidoActivoIds.length > 0 ? ` · ${mesa.pedidoActivoIds.length} ped.` : ""}
+        </span>
+      </span>
+      <style>{`@keyframes mesaPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}`}</style>
+    </button>
+  );
+}
 
 export default function MesasPage() {
   const { mesas, updateMesa, deleteMesa, addMesa, pedidos } = useStore();
@@ -25,8 +71,16 @@ export default function MesasPage() {
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [alertTitle, setAlertTitle] = useState("Acción no permitida");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [mesaSelId, setMesaSelId] = useState<string | null>(null);
   const toggleSelect = (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const selectedMesas = mesas.filter((m) => selected.has(m.id));
+  const mesaSel = mesas.find((m) => m.id === mesaSelId) || null;
+  const activosSel = mesaSel ? pedidos.filter((p) => mesaSel.pedidoActivoIds.includes(p.id)) : [];
+  const urlMesa = (numeroM: string) => `${typeof window !== "undefined" ? window.location.origin : "http://localhost:3003"}/m/${numeroM}`;
+
+  useEffect(() => {
+    if (!mesaSelId && mesas.length > 0) setMesaSelId(mesas[0].id);
+  }, [mesas, mesaSelId]);
 
   const handleToggle = (m: Mesa) => {
     const next = m.estado === "disponible" ? "ocupada" : m.estado === "ocupada" ? "reservada" : "disponible";
@@ -40,11 +94,13 @@ export default function MesasPage() {
     if (mesas.some((m) => m.numero === num)) return setError(`Mesa ${num} ya existe`);
     const cap = parseInt(capacidad, 10);
     if (!cap || cap < 1 || cap > 12) return setError("Capacidad 1-12");
-    addMesa({ id: `m${Date.now()}`, numero: num, estado: "disponible", capacidad: cap, pedidoActivoIds: [], updatedAt: new Date().toISOString() });
+    const id = `m${Date.now()}`;
+    addMesa({ id, numero: num, estado: "disponible", capacidad: cap, pedidoActivoIds: [], updatedAt: new Date().toISOString() });
     setNumero("");
     setCapacidad("4");
     setError("");
     setShowForm(false);
+    setMesaSelId(id);
   };
 
   const handleDelete = (m: Mesa) => {
@@ -57,12 +113,13 @@ export default function MesasPage() {
       <div className="flex flex-col md:flex-row justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Mesas</h1>
-          <p className="text-sm tracking-tight text-zinc-500">Gestion de mesas y codigos QR {mesas.length} mesas</p>
+          <p className="text-sm tracking-tight text-zinc-500">Plano interactivo del local · toca una mesa para ver su detalle {mesas.length} mesas</p>
         </div>
         <div className="flex gap-2 self-start items-center flex-wrap">
           <span className="text-xs bg-zinc-900 text-white px-3 py-1.5 rounded-full tabular-nums">{mesas.length} mesas</span>
           <span className="text-xs bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full tabular-nums">{mesas.filter((m) => m.estado === "disponible").length} disponibles</span>
           <span className="text-xs bg-orange-50 border border-orange-200 px-3 py-1.5 rounded-full tabular-nums">{mesas.filter((m) => m.estado === "ocupada").length} ocupadas</span>
+          <span className="text-xs bg-zinc-50 border border-zinc-200 px-3 py-1.5 rounded-full tabular-nums">{mesas.filter((m) => m.estado === "reservada").length} reservadas</span>
           {isAdmin && <Button size="sm" onClick={() => setShowForm(!showForm)}>{showForm ? "Cerrar" : "+ Nueva mesa"}</Button>}
           <Button size="sm" variant="outline" onClick={() => setSelected(new Set(mesas.map((m) => m.id)))}>Seleccionar todas</Button>
           <Button size="sm" variant="outline" onClick={() => setSelected(new Set())}>Limpiar</Button>
@@ -95,66 +152,143 @@ export default function MesasPage() {
         </Card>
       )}
 
-      <div className="grid md:grid-cols-3 gap-4">
-        {mesas.map((m) => {
-          const activos = pedidos.filter((p) => m.pedidoActivoIds.includes(p.id));
-          return (
-            <Card key={m.id} className={`overflow-hidden ${selected.has(m.id) ? "ring-2 ring-[#FF6B00]" : ""}`}>
-              <CardHeader className="flex flex-row justify-between items-center">
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={selected.has(m.id)} onChange={() => toggleSelect(m.id)} className="accent-[#FF6B00]" />
-                  <p className="font-semibold tracking-tight text-lg">Mesa {m.numero}</p>
-                </label>
-                <Badge className={ESTADOS_MESA_COLOR[m.estado]}>{ESTADOS_MESA_LABEL[m.estado]}</Badge>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex justify-between text-sm">
-                  <span className="text-zinc-500">Pedidos activos</span><span className="font-semibold tabular-nums">{m.pedidoActivoIds.length}</span>
+      <div className="grid lg:grid-cols-[1fr_340px] gap-4 items-start">
+        {/* ===== Plano / maqueta del local ===== */}
+        <div className="overflow-hidden rounded-3xl border-2 border-black/15 bg-[#f7f2e7] shadow-inner">
+          {/* barra / cocina */}
+          <div className="flex items-center justify-between bg-[#1d1d1f] px-4 py-2.5 text-white">
+            <span className="text-[11px] font-black tracking-[0.25em]">COCINA · BARRA</span>
+            <span className="hidden sm:flex gap-1" aria-hidden>
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i} className="h-4 w-7 rounded-t-md bg-white/20" />
+              ))}
+            </span>
+            <span className="text-[11px] font-bold text-white/50">PICK-UP</span>
+          </div>
+
+          <div
+            className="relative px-3 py-5 sm:px-6"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px)",
+              backgroundSize: "28px 28px",
+            }}
+          >
+            {/* ventana lateral */}
+            <div className="pointer-events-none absolute inset-y-10 left-1 hidden w-2 rounded bg-sky-200/80 sm:block" aria-hidden />
+
+            {mesas.length === 0 ? (
+              <p className="py-16 text-center text-sm text-zinc-500">Sin mesas. {isAdmin ? "Crea la primera con + Nueva mesa." : "Pide a un admin crear mesas."}</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-x-2 gap-y-6 min-[480px]:grid-cols-3 xl:grid-cols-4">
+                {mesas.map((m) => (
+                  <div key={m.id} className="relative flex flex-col items-center">
+                    <MesaIcon mesa={m} activa={mesaSelId === m.id} onClick={() => setMesaSelId(m.id)} />
+                    <label
+                      className="mt-1 flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-zinc-600"
+                      title="Marcar para imprimir su QR"
+                    >
+                      <input type="checkbox" checked={selected.has(m.id)} onChange={() => toggleSelect(m.id)} className="h-3.5 w-3.5 accent-[#FF6B00]" />
+                      QR
+                    </label>
+                    {selected.has(m.id) && <span className="pointer-events-none absolute right-1 top-0 rounded-full bg-[#FF6B00] px-2 py-0.5 text-[10px] font-bold text-white">✓ QR</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* entrada */}
+          <div className="flex items-stretch gap-0 border-t-2 border-dashed border-black/20 bg-white/50">
+            <div className="flex-1 px-4 py-2 text-[11px] font-bold tracking-widest text-zinc-500">SALÓN</div>
+            <div className="flex items-center gap-2 bg-black px-5 py-2 text-[11px] font-black tracking-[0.25em] text-white">
+              <span aria-hidden>🚪</span> ENTRADA
+            </div>
+            <div className="flex-1 px-4 py-2 text-right text-[11px] font-bold tracking-widest text-zinc-400">TERRAZA →</div>
+          </div>
+        </div>
+
+        {/* ===== Detalle de la mesa tocada ===== */}
+        <Card className="overflow-hidden">
+          <CardHeader className="flex flex-row justify-between items-center border-b border-black/[0.06]">
+            <p className="font-semibold tracking-tight text-lg">{mesaSel ? `Mesa ${mesaSel.numero}` : "Detalle de mesa"}</p>
+            {mesaSel && <Badge className={ESTADOS_MESA_COLOR[mesaSel.estado]}>{ESTADOS_MESA_LABEL[mesaSel.estado]}</Badge>}
+          </CardHeader>
+          <CardContent className="space-y-3 pt-4">
+            {!mesaSel ? (
+              <p className="text-sm text-zinc-500">Toca una mesa del plano para ver sus pedidos, QR y acciones.</p>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-zinc-50 p-2">
+                    <p className="text-[10px] uppercase tracking-wide text-zinc-400">Capacidad</p>
+                    <p className="font-bold tabular-nums">{mesaSel.capacidad} pers.</p>
+                  </div>
+                  <div className="rounded-xl bg-zinc-50 p-2">
+                    <p className="text-[10px] uppercase tracking-wide text-zinc-400">Pedidos</p>
+                    <p className="font-bold tabular-nums">{mesaSel.pedidoActivoIds.length}</p>
+                  </div>
+                  <div className="rounded-xl bg-zinc-50 p-2">
+                    <p className="text-[10px] uppercase tracking-wide text-zinc-400">Total</p>
+                    <p className="font-bold tabular-nums">{formatCOP(activosSel.reduce((a, p) => a + p.total, 0))}</p>
+                  </div>
                 </div>
-                {activos.length > 0 && (
-                  <div className="bg-zinc-50 rounded-xl p-2.5 space-y-1">
-                    {activos.map((p) => (
+
+                {activosSel.length > 0 ? (
+                  <div className="space-y-1 rounded-xl bg-zinc-50 p-2.5">
+                    {activosSel.map((p) => (
                       <div key={p.id} className="flex justify-between text-xs">
-                        <span className="font-medium">{p.id}</span><span className="capitalize">{p.estado}</span><span>{new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(p.total)}</span>
+                        <span className="font-medium">{p.id}</span>
+                        <span className="capitalize">{p.estado}</span>
+                        <span className="tabular-nums">{formatCOP(p.total)}</span>
                       </div>
                     ))}
                   </div>
+                ) : (
+                  <p className="rounded-xl border border-dashed p-3 text-center text-xs text-zinc-400">Sin pedidos activos, mesa lista para QR</p>
                 )}
-                {m.pedidoActivoIds.length === 0 && <p className="text-xs text-zinc-400 bg-white border border-dashed rounded-xl p-3 text-center">Sin pedidos activos lista para QR</p>}
-                <p className="text-xs text-zinc-400">Actualizado {formatDate(m.updatedAt)}</p>
-                <div className="flex justify-center bg-white rounded-2xl p-3 border border-black/[0.06]">
-                  <QRCodeSVG value={`${typeof window !== "undefined" ? window.location.origin : "http://localhost:3003"}/m/${m.numero}`} size={120} level="H" />
+
+                <div className="flex justify-center rounded-2xl border border-black/[0.06] bg-white p-3">
+                  <QRCodeSVG value={urlMesa(mesaSel.numero)} size={120} level="H" />
                 </div>
-                <p className="text-[11px] text-center tracking-wide text-zinc-500 break-all">/m/{m.numero}</p>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" className="flex-1" onClick={() => handleToggle(m)}>Cambiar estado</Button>
-                  <Button size="sm" variant="ghost" className="flex-1" onClick={() => navigator.clipboard?.writeText(`${typeof window !== "undefined" ? window.location.origin : ""}/m/${m.numero}`)}>Copiar link</Button>
+                <p className="break-all text-center text-[11px] tracking-wide text-zinc-500">/m/{mesaSel.numero}</p>
+                <p className="text-xs text-zinc-400">Actualizado {formatDate(mesaSel.updatedAt)}</p>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Button size="sm" variant="outline" onClick={() => handleToggle(mesaSel)}>Cambiar estado</Button>
+                  <Button size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(urlMesa(mesaSel.numero))}>Copiar link</Button>
+                  <Button size="sm" variant="ghost" className="border border-[#FF6B00]/20 hover:bg-orange-50" onClick={() => printElement(`print-qr-${mesaSel.numero}`)}>Imprimir QR con marca</Button>
+                  <Link href={`/m/${mesaSel.numero}`} className="inline-flex items-center justify-center rounded-full bg-[#FF6B00] px-3 py-2 text-xs font-bold text-white hover:bg-[#E55F00]">
+                    Abrir menú público
+                  </Link>
                 </div>
-                <Button size="sm" variant="ghost" className="w-full border border-[#FF6B00]/20 hover:bg-orange-50" onClick={() => printElement(`print-qr-${m.numero}`)}>Imprimir QR con marca</Button>
-                <div className="hidden print:block">
-                  <QRMesaPrint numero={m.numero} url={`${typeof window !== "undefined" ? window.location.origin : ""}/m/${m.numero}`} />
-                </div>
-                <div id={`print-qr-${m.numero}`} className="hidden print:block">
-                  <QRMesaPrint numero={m.numero} url={`${typeof window !== "undefined" ? window.location.origin : ""}/m/${m.numero}`} />
-                </div>
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-600">
+                  <input type="checkbox" checked={selected.has(mesaSel.id)} onChange={() => toggleSelect(mesaSel.id)} className="accent-[#FF6B00]" />
+                  Incluir en impresión de QR ({selected.size} seleccionada{selected.size === 1 ? "" : "s"})
+                </label>
                 {isAdmin && (
-                  <Button size="sm" variant="ghost" className="w-full text-red-600 hover:bg-red-50" onClick={() => handleDelete(m)} disabled={m.pedidoActivoIds.length > 0}>
+                  <Button size="sm" variant="ghost" className="w-full text-red-600 hover:bg-red-50" onClick={() => handleDelete(mesaSel)} disabled={mesaSel.pedidoActivoIds.length > 0}>
                     Eliminar mesa
                   </Button>
                 )}
-                {!isAdmin && <p className="text-[11px] text-center text-zinc-400">Solo admin crea/elimina mesas</p>}
-              </CardContent>
-            </Card>
-          );
-        })}
+                {!isAdmin && <p className="text-[11px] text-zinc-400">Solo admin crea/elimina mesas</p>}
+              </>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
-      {/* batch print hidden */}
+      {/* zonas imprimibles QR: una por mesa + lote */}
+      {mesas.map((m) => (
+        <div key={`print-${m.id}`} id={`print-qr-${m.numero}`} className="hidden print:block">
+          <QRMesaPrint numero={m.numero} url={urlMesa(m.numero)} />
+        </div>
+      ))}
       <div id="print-qr-batch" className="hidden print:block">
         <div className="grid grid-cols-2 gap-4 p-4">
           {selectedMesas.length > 0 ? selectedMesas.map((m) => (
             <div key={m.id} className="break-inside-avoid border p-2">
-              <QRMesaPrint numero={m.numero} url={`${typeof window !== "undefined" ? window.location.origin : ""}/m/${m.numero}`} />
+              <QRMesaPrint numero={m.numero} url={urlMesa(m.numero)} />
             </div>
           )) : <p className="text-sm text-zinc-500">Selecciona mesas para imprimir</p>}
         </div>
@@ -162,7 +296,13 @@ export default function MesasPage() {
 
       <Card className="border-[#FF6B00]/20 bg-orange-50/50">
         <CardContent className="pt-4">
-          <p className="text-sm text-zinc-600 tracking-tight">Escanea el QR de la mesa para ver el menu y pedir directamente. Selecciona varias y usa Imprimir varios QR.</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 tracking-tight">
+            <span className="font-semibold">Leyenda:</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-emerald-500" /> Disponible</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-[#FF6B00]" /> Ocupada</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-zinc-400" /> Reservada</span>
+            <span className="text-xs text-zinc-400">Marca “QR” en la mesa para imprimir varios códigos.</span>
+          </div>
         </CardContent>
       </Card>
       <ConfirmModal
