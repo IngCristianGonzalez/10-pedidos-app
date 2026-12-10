@@ -72,6 +72,8 @@ export default function MesasPage() {
   const [alertTitle, setAlertTitle] = useState("Acción no permitida");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [mesaSelId, setMesaSelId] = useState<string | null>(null);
+  const [editCap, setEditCap] = useState<string | null>(null);
+  const [editCapError, setEditCapError] = useState("");
   const toggleSelect = (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const selectedMesas = mesas.filter((m) => selected.has(m.id));
   const mesaSel = mesas.find((m) => m.id === mesaSelId) || null;
@@ -81,6 +83,7 @@ export default function MesasPage() {
   useEffect(() => {
     if (!mesaSelId && mesas.length > 0) setMesaSelId(mesas[0].id);
   }, [mesas, mesaSelId]);
+  useEffect(() => { setEditCap(null); setEditCapError(""); }, [mesaSelId]);
 
   const handleToggle = (m: Mesa) => {
     const next = m.estado === "disponible" ? "ocupada" : m.estado === "ocupada" ? "reservada" : "disponible";
@@ -222,7 +225,30 @@ export default function MesasPage() {
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-zinc-50 p-2">
                     <p className="text-[10px] uppercase tracking-wide text-zinc-400">Capacidad</p>
-                    <p className="font-bold tabular-nums">{mesaSel.capacidad} pers.</p>
+                    {editCap !== null ? (
+                      <div className="mt-1 space-y-1">
+                        <Select value={editCap} onChange={(e) => setEditCap(e.target.value)}>
+                          {[1,2,3,4,5,6,8,10,12].map((n) => <option key={n} value={String(n)}>{n}</option>)}
+                        </Select>
+                        {editCapError && <p className="text-[10px] text-red-600">{editCapError}</p>}
+                        <div className="flex gap-1">
+                          <Button size="sm" className="flex-1 h-7 text-xs" onClick={() => {
+                            const cap = parseInt(editCap, 10);
+                            if (!cap || cap < 1 || cap > 12) { setEditCapError("1-12"); return; }
+                            updateMesa(mesaSel.id, { capacidad: cap });
+                            setEditCap(null); setEditCapError("");
+                          }}>Guardar</Button>
+                          <Button size="sm" variant="outline" className="flex-1 h-7 text-xs" onClick={() => { setEditCap(null); setEditCapError(""); }}>Cancelar</Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center gap-1">
+                        <span className="font-bold tabular-nums">{mesaSel.capacidad} pers.</span>
+                        {isAdmin ? (
+                          <button type="button" title="Editar capacidad" onClick={() => setEditCap(String(mesaSel.capacidad))} className="rounded-full p-1 hover:bg-white border border-transparent hover:border-black/10 text-zinc-500 hover:text-black">✎</button>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
                   <div className="rounded-xl bg-zinc-50 p-2">
                     <p className="text-[10px] uppercase tracking-wide text-zinc-400">Pedidos</p>
