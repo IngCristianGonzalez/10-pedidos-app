@@ -244,9 +244,7 @@ export default function MesasPage() {
                     ) : (
                       <div className="flex items-center justify-center gap-1">
                         <span className="font-bold tabular-nums">{mesaSel.capacidad} pers.</span>
-                        {isAdmin ? (
-                          <button type="button" title="Editar capacidad" onClick={() => setEditCap(String(mesaSel.capacidad))} className="rounded-full p-1 hover:bg-white border border-transparent hover:border-black/10 text-zinc-500 hover:text-black">✎</button>
-                        ) : null}
+                        <button type="button" title="Editar capacidad" onClick={() => setEditCap(String(mesaSel.capacidad))} className="rounded-full bg-white border border-black/10 px-2 py-1 text-xs font-bold text-zinc-600 hover:bg-zinc-50 hover:text-black">✎ Editar</button>
                       </div>
                     )}
                   </div>
