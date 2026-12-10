@@ -149,7 +149,7 @@ export default function ProductosPage() {
         ))}
       </div>
       {filtrados.length === 0 && <p className="text-center text-zinc-500 py-8">Sin resultados para &quot;{query}&quot;</p>}
-      {!canEdit && <p className="text-xs text-center text-zinc-400">Solo rol <b>admin</b> puede crear/editar. Entra como admin@gigipapas.com</p>}
+      {!canEdit && <p className="text-xs text-center text-zinc-400">Solo rol <b>admin</b> puede crear/editar. Entra con un usuario administrador</p>}
       <ConfirmModal
         open={!!confirmId}
         onClose={() => setConfirmId(null)}

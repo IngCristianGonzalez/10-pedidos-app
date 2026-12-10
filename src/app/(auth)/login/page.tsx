@@ -1,16 +1,16 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth, USUARIOS_MOCK } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { HorarioBanner } from "@/components/horario-banner";
 
 export default function LoginPage() {
-  const { login, loginAs, pending2FA, verify2FAAndLogin } = useAuth();
+  const { login, pending2FA, verify2FAAndLogin } = useAuth();
   const router = useRouter();
-  const [email, setEmail] = useState("admin@gigipapas.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [code, setCode] = useState("");
@@ -21,12 +21,6 @@ export default function LoginPage() {
     if (res.ok) router.push("/pedidos");
     else if (res.need2FA) setError("");
     else setError(res.error ?? "Error al iniciar sesión");
-  };
-
-  const handleQuick = (rol: (typeof USUARIOS_MOCK)[number]["rol"]) => {
-    const r = loginAs(rol);
-    if (r.need2FA) return;
-    router.push(rol === "cocina" ? "/cocina" : rol === "caja" ? "/caja" : "/pedidos");
   };
 
   const handleVerify = (e: React.FormEvent) => {
@@ -92,7 +86,7 @@ export default function LoginPage() {
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <Label>Email</Label>
-                <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@gigipapas.com" />
+                <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@correo.com" />
               </div>
               <div>
                 <Label>Contraseña</Label>
@@ -102,20 +96,6 @@ export default function LoginPage() {
               <Button type="submit" className="w-full">Entrar</Button>
             </form>
 
-            <div className="mt-6">
-              <div className="grid grid-cols-2 gap-2">
-                {USUARIOS_MOCK.map((u) => (
-                  <button
-                    key={u.id}
-                    onClick={() => handleQuick(u.rol)}
-                    className="text-left p-3 rounded-lg border hover:bg-zinc-50 transition"
-                  >
-                    <p className="text-sm font-bold capitalize">{u.rol}</p>
-                    <p className="text-xs text-zinc-500 truncate">{u.email}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
             <p className="text-xs text-center text-zinc-400 mt-4">Gigi Papas Comidas Rapidas</p>
           </CardContent>
         </Card>
