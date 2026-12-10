@@ -74,6 +74,7 @@ export default function MesasPage() {
   const [mesaSelId, setMesaSelId] = useState<string | null>(null);
   const [editCap, setEditCap] = useState<string | null>(null);
   const [editCapError, setEditCapError] = useState("");
+  const [showHelp, setShowHelp] = useState(false);
   const toggleSelect = (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const selectedMesas = mesas.filter((m) => selected.has(m.id));
   const mesaSel = mesas.find((m) => m.id === mesaSelId) || null;
@@ -114,9 +115,15 @@ export default function MesasPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col md:flex-row justify-between gap-3">
-        <div>
+        <div className="flex items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">Mesas</h1>
-          <p className="text-sm tracking-tight text-zinc-500">Plano interactivo del local · toca una mesa para ver su detalle {mesas.length} mesas</p>
+          <button
+            type="button"
+            onClick={() => setShowHelp(true)}
+            aria-label="Guía de Mesas"
+            title="Guía de Mesas"
+            className="h-7 w-7 rounded-full bg-black text-white text-sm font-black flex items-center justify-center hover:bg-zinc-800"
+          >?</button>
         </div>
         <div className="flex gap-2 self-start items-center flex-wrap">
           <span className="text-xs bg-zinc-900 text-white px-3 py-1.5 rounded-full tabular-nums">{mesas.length} mesas</span>
@@ -370,6 +377,51 @@ export default function MesasPage() {
         description="Se eliminará la mesa y su QR. Esta acción no se puede deshacer."
       />
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title={alertTitle} description={alertMsg ?? ""} />
+      {/* Guía del módulo Mesas */}
+      {showHelp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowHelp(false)} aria-hidden />
+          <div className="relative w-full max-w-lg rounded-[20px] bg-white shadow-2xl border border-black/10 overflow-hidden max-h-[85vh] flex flex-col">
+            <div className="bg-[#0A0A0A] px-5 py-4 flex items-center gap-3 shrink-0">
+              <span className="h-9 w-9 rounded-full bg-white text-black flex items-center justify-center font-black">?</span>
+              <div>
+                <p className="text-white font-black tracking-tight leading-none">Guía — Mesas</p>
+                <p className="text-white/60 text-[11px] tracking-widest uppercase">Módulo de mesas</p>
+              </div>
+              <button onClick={() => setShowHelp(false)} className="ml-auto text-white/60 hover:text-white text-xl leading-none px-2">×</button>
+            </div>
+            <div className="overflow-auto px-5 py-4 space-y-4 text-sm leading-relaxed">
+              <div>
+                <p className="font-bold">1. Plano</p>
+                <p className="text-zinc-600">Toca una mesa del plano para seleccionarla. El color indica el estado: <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500 inline-block"/> disponible</span>, <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-[#FF6B00] inline-block"/> ocupada</span>, <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-zinc-400 inline-block"/> reservada.</span> Las sillas alrededor reflejan la capacidad.</p>
+              </div>
+              <div>
+                <p className="font-bold">2. Detalle de la mesa</p>
+                <p className="text-zinc-600">A la derecha (o abajo en móvil) ves capacidad, pedidos activos y total. El QR abre <code className="bg-zinc-100 px-1 rounded">/m/{"{numero}"}</code> para que el cliente pida sin mesero.</p>
+              </div>
+              <div>
+                <p className="font-bold">3. Capacidad</p>
+                <p className="text-zinc-600">En “Ajustar capacidad” usa <b>− / +</b> y luego <b>Guardar</b>. Cambia las sillas del plano y se guarda en Supabase. Rango 1–12.</p>
+              </div>
+              <div>
+                <p className="font-bold">4. Estado</p>
+                <p className="text-zinc-600"><b>Cambiar estado</b> rota entre disponible → ocupada → reservada. Se sincroniza con los pedidos (al pagar, la mesa vuelve a disponible si no quedan activos).</p>
+              </div>
+              <div>
+                <p className="font-bold">5. QR y enlaces</p>
+                <p className="text-zinc-600"><b>Copiar link</b> copia el enlace de la mesa. <b>Imprimir QR con marca</b> imprime la tarjeta con logo. Marca la casilla <b>QR</b> en varias mesas y usa <b>Imprimir varios QR</b> arriba.</p>
+              </div>
+              <div>
+                <p className="font-bold">6. Crear / Eliminar</p>
+                <p className="text-zinc-600">Solo admin ve <b>+ Nueva mesa</b> (número único) y <b>Eliminar mesa</b>. No se puede eliminar una mesa con pedidos activos.</p>
+              </div>
+            </div>
+            <div className="px-5 pb-5 pt-3 flex justify-end border-t border-black/5 shrink-0">
+              <Button onClick={() => setShowHelp(false)} className="bg-[#FF6B00] hover:bg-[#E55F00]">Entendido</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
