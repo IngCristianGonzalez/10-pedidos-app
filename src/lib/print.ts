@@ -77,7 +77,7 @@ export function printElement(id: string, paper: PaperSize = "80mm") {
     @page { size: ${paper} auto; margin: 0; }
     html, body { width: ${paper} !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    #${id} { width: ${printable} !important; max-width: none !important; margin: 0 auto !important; padding: 2mm !important; box-sizing: border-box !important; font-family: "Courier New", ui-monospace, monospace !important; }
+    #${id} { width: ${printable} !important; max-width: none !important; margin: 0 auto !important; padding: 2.5mm !important; box-sizing: border-box !important; font-family: system-ui, -apple-system, Helvetica, Arial, sans-serif !important; }
   `;
   doc.head.appendChild(style);
 
