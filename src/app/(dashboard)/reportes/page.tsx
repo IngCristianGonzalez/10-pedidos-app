@@ -11,6 +11,7 @@ export default function ReportesPage() {
   const { pedidos, facturas } = useStore();
   const [filtro, setFiltro] = useState<"hoy" | "semana" | "mes" | "todos">("hoy");
   const [facturaSel, setFacturaSel] = useState<string | null>(null);
+  const [verTodasFacturas, setVerTodasFacturas] = useState(false);
 
   const filtrados = useMemo(() => {
     const now = new Date();
@@ -52,8 +53,8 @@ export default function ReportesPage() {
       return true;
     });
   }, [facturas, filtro]);
+  const facturasVisibles = verTodasFacturas ? facturasFiltradas : facturasFiltradas.slice(0, 5);
   const totalFacturas = facturasFiltradas.reduce((a, f) => a + f.total, 0);
-  const totalPagos = efectivo + transferencia || 1;
 
   const exportCSV = () => {
     const header = "ID,Mesa,Estado,Total,MedioPago,Fecha,Items\n";
@@ -71,19 +72,19 @@ export default function ReportesPage() {
   const [paper, setPaper] = usePaperSize();
 
   return (
-    <div className="space-y-4 max-w-[1400px] mx-auto" style={{ fontFamily: "var(--font-body, Inter, system-ui, sans-serif)" }}>
-      {/* E-BRISK header: sobrio, con barra superior */}
-      <div className="rounded-xl border bg-white shadow-sm" style={{ borderColor: "#e3e8ef" }}>
+    <div className="space-y-4 max-w-[1400px] mx-auto" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+      {/* Header e-brisk */}
+      <div className="rounded-xl border bg-white shadow-sm" style={{ borderColor: "#e3e8ef", background: "white" }}>
         <div className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <p className="text-[11px] tracking-[0.14em] font-semibold" style={{ color: "#75818c" }}>GIGI PAPAS · REPORTES</p>
             <h1 className="text-2xl font-semibold tracking-tight" style={{ fontFamily: "IBM Plex Sans, Inter, sans-serif", color: "#143B5E" }}>Cumplimiento de ventas</h1>
-            <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.length} pedidos pagados · {facturasFiltradas.length} facturas · ticket promedio {formatCOP(ticketPromedio)}</p>
+            <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.length} pedidos pagados · {facturasFiltradas.length} facturas · ticket {formatCOP(ticketPromedio)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-lg p-1" style={{ background: "#f1f1f6" }}>
               {(["hoy", "semana", "mes", "todos"] as const).map((f) => (
-                <button key={f} onClick={() => setFiltro(f)} className={`px-3.5 py-1.5 rounded-md text-xs font-semibold capitalize transition ${filtro === f ? "bg-white shadow-sm" : "text-[#616161] hover:text-[#143B5E]"}`} style={filtro===f ? { color: "#143B5E" } : {}}>{f}</button>
+                <button key={f} onClick={() => setFiltro(f)} className={`px-3.5 py-1.5 rounded-md text-xs font-semibold capitalize transition ${filtro === f ? "bg-white shadow-sm" : "hover:text-[#143B5E]"}`} style={filtro===f ? { color: "#143B5E" } : { color: "#616161" }}>{f}</button>
               ))}
             </div>
             <PaperSizeSelector value={paper} onChange={setPaper} />
@@ -96,38 +97,38 @@ export default function ReportesPage() {
         </div>
       </div>
 
-      {/* KPIs estilo E-BRISK: 4 cards blancas con borde sutil */}
+      {/* KPIs - colorimetría e-brisk: blanco + borde sutil, acento solo en borde superior */}
       <div className="grid md:grid-cols-4 gap-3">
-        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef" }}>
+        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef", borderTop: "3px solid #143B5E" }}>
           <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>Ventas {filtro}</p>
           <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#143B5E" }}>{formatCOP(ventas)}</p>
-          <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.length} pedidos pagados</p>
-          <div className="mt-3 h-1.5 rounded-full" style={{ background: "#f1f5f9" }}><div className="h-full rounded-full" style={{ width: "100%", background: "#143B5E" }} /></div>
+          <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.length} pedidos</p>
         </div>
-        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef" }}>
+        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef", borderTop: "3px solid #2e9462" }}>
           <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>Efectivo</p>
-          <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#143B5E" }}>{formatCOP(efectivo)}</p>
-          <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.filter(p=>p.medioPago==="efectivo").length} pagos · {Math.round((efectivo/totalPagos)*100)}%</p>
+          <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#1b2530" }}>{formatCOP(efectivo)}</p>
+          <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.filter(p=>p.medioPago==="efectivo").length} pagos</p>
         </div>
-        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef" }}>
+        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef", borderTop: "3px solid #1e6395" }}>
           <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>Transferencia</p>
-          <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#143B5E" }}>{formatCOP(transferencia)}</p>
-          <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.filter(p=>p.medioPago==="transferencia").length} pagos · {Math.round((transferencia/totalPagos)*100)}%</p>
+          <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#1b2530" }}>{formatCOP(transferencia)}</p>
+          <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.filter(p=>p.medioPago==="transferencia").length} pagos</p>
         </div>
-        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef" }}>
+        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef", borderTop: "3px solid #ecc236" }}>
           <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>Facturas</p>
-          <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#143B5E" }}>{facturasFiltradas.length} · {formatCOP(totalFacturas)}</p>
-          <p className="text-xs mt-1" style={{ color: "#45556c" }}>Ticket promedio {formatCOP(ticketPromedio)}</p>
+          <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#1b2530" }}>{facturasFiltradas.length} · {formatCOP(totalFacturas)}</p>
+          <p className="text-xs mt-1" style={{ color: "#45556c" }}>Ticket {formatCOP(ticketPromedio)}</p>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-[1.3fr_0.7fr] gap-4 items-start">
+      {/* Fila principal: Pedidos + lateral Cierre arriba + Top */}
+      <div className="grid lg:grid-cols-[1.35fr_0.65fr] gap-4 items-start">
         <div className="rounded-xl bg-white border shadow-sm overflow-hidden" style={{ borderColor: "#e3e8ef" }}>
           <div className="px-4 py-3 flex items-center justify-between border-b" style={{ borderColor: "#f1f5f9", background: "#f8fafc" }}>
-            <p className="text-sm font-semibold" style={{ color: "#143B5E" }}>Pedidos · {filtro} <span className="font-normal" style={{ color: "#75818c" }}>({filtrados.length})</span></p>
+            <p className="text-sm font-semibold" style={{ color: "#143B5E" }}>Pedidos <span className="font-normal" style={{ color: "#75818c" }}>· {filtro} ({filtrados.length})</span></p>
             <span className="text-xs px-2 py-1 rounded-full border" style={{ borderColor: "#cad5e2", color: "#45556c", background: "white" }}>{pagados.length} pagados</span>
           </div>
-          <div className="max-h-[420px] overflow-auto">
+          <div className="max-h-[460px] overflow-auto">
             <table className="w-full text-sm">
               <thead className="sticky top-0 text-xs" style={{ background: "#143B5E", color: "white" }}>
                 <tr><th className="p-2.5 text-left font-semibold">Pedido</th><th className="p-2.5 font-semibold">Estado</th><th className="p-2.5 font-semibold">Pago</th><th className="p-2.5 text-right font-semibold">Total</th><th className="p-2.5 font-semibold">Fecha</th></tr>
@@ -154,6 +155,18 @@ export default function ReportesPage() {
         </div>
 
         <div className="space-y-4">
+          {/* Cierre ARRIBA del lateral, no abajo */}
+          <div className="rounded-xl border p-4" style={{ background: "white", borderColor: "#e3e8ef", borderTop: "3px solid #143B5E" }}>
+            <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>CIERRE {filtro.toUpperCase()}</p>
+            <div className="mt-3 space-y-2 text-sm">
+              <div className="flex justify-between"><span style={{ color: "#45556c" }}>Ventas brutas</span><span className="font-semibold tabular-nums" style={{ color: "#143B5E" }}>{formatCOP(ventas)}</span></div>
+              <div className="flex justify-between"><span style={{ color: "#45556c" }}>Efectivo</span><span className="tabular-nums" style={{ color: "#1b2530" }}>{formatCOP(efectivo)}</span></div>
+              <div className="flex justify-between"><span style={{ color: "#45556c" }}>Transferencia</span><span className="tabular-nums" style={{ color: "#1b2530" }}>{formatCOP(transferencia)}</span></div>
+              <div className="border-t pt-3 flex justify-between text-base" style={{ borderColor: "#e3e8ef" }}><span className="font-semibold" style={{ color: "#143B5E" }}>Neto caja</span><span className="font-bold tabular-nums text-lg" style={{ color: "#143B5E" }}>{formatCOP(ventas)}</span></div>
+              <div className="flex justify-between text-xs" style={{ color: "#75818c" }}><span>Facturas</span><span>{facturasFiltradas.length} · {formatCOP(totalFacturas)}</span></div>
+            </div>
+          </div>
+
           <div className="rounded-xl bg-white border shadow-sm p-4" style={{ borderColor: "#e3e8ef" }}>
             <p className="text-sm font-semibold" style={{ color: "#143B5E" }}>Top productos <span className="font-normal" style={{ color: "#75818c" }}>· pagados</span></p>
             <div className="mt-3 space-y-3">
@@ -169,36 +182,32 @@ export default function ReportesPage() {
               ))}
             </div>
           </div>
+        </div>
+      </div>
 
-          <div className="rounded-xl bg-white border shadow-sm p-4" style={{ borderColor: "#e3e8ef" }}>
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold" style={{ color: "#143B5E" }}>Facturas <span className="font-normal" style={{ color: "#75818c" }}>({facturasFiltradas.length})</span></p>
-              <span className="text-xs px-2 py-1 rounded-full border" style={{ background: "#f8fafc", borderColor: "#e3e8ef", color: "#45556c" }}>{formatCOP(totalFacturas)}</span>
-            </div>
-            <div className="mt-3 space-y-2 max-h-[260px] overflow-auto pr-1">
-              {facturasFiltradas.length===0 && <p className="text-sm text-center py-6" style={{ color: "#75818c" }}>Cobra en Caja para generar facturas.</p>}
-              {facturasFiltradas.map((f)=>(
-                <div key={f.id} className="flex justify-between items-center border rounded-lg p-3" style={{ borderColor: "#e3e8ef", background: "#f8fafc" }}>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate" style={{ color: "#030616" }}>{f.consecutivo} <span className="font-normal" style={{ color: "#75818c" }}>· M{f.numeroMesa} · {f.pedidoId}</span></p>
-                    <p className="text-xs" style={{ color: "#56657a" }}>{formatDate(f.createdAt)} · <span className="capitalize">{f.medioPago}</span> · {formatCOP(f.total)}</p>
-                  </div>
-                  <Button size="sm" variant="outline" className="h-7 text-xs rounded-md" onClick={()=>{ setFacturaSel(f.id); setTimeout(()=>printElement("print-factura", paper),150); }}>Reimprimir</Button>
-                </div>
-              ))}
-              {facturaSel && facturas.find((f)=>f.id===facturaSel) && <div className="hidden print:block"><FacturaPrint factura={facturas.find((f)=>f.id===facturaSel)!} paper={paper} /></div>}
-            </div>
+      {/* Facturas DEBAJO de pedidos, solo 5 recientes desplegable */}
+      <div className="rounded-xl bg-white border shadow-sm overflow-hidden" style={{ borderColor: "#e3e8ef" }}>
+        <div className="px-4 py-3 flex items-center justify-between border-b" style={{ borderColor: "#f1f5f9", background: "#f8fafc" }}>
+          <p className="text-sm font-semibold" style={{ color: "#143B5E" }}>Facturas <span className="font-normal" style={{ color: "#75818c" }}>· últimas {facturasVisibles.length} de {facturasFiltradas.length}</span></p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" className="h-7 text-xs rounded-md" onClick={exportCSVFacturas}>CSV</Button>
+            {facturasFiltradas.length > 5 && (
+              <Button size="sm" variant="outline" className="h-7 text-xs rounded-md" onClick={()=>setVerTodasFacturas(!verTodasFacturas)}>{verTodasFacturas ? "Ver menos" : `Ver todas (${facturasFiltradas.length})`}</Button>
+            )}
           </div>
-
-          <div className="rounded-xl p-4 text-white" style={{ background: "#143B5E" }}>
-            <p className="text-xs font-semibold tracking-wide" style={{ color: "#85b0cb" }}>CIERRE {filtro.toUpperCase()}</p>
-            <div className="mt-3 space-y-2 text-sm">
-              <div className="flex justify-between"><span style={{ color: "#cbd5e1" }}>Ventas brutas</span><span className="font-semibold tabular-nums">{formatCOP(ventas)}</span></div>
-              <div className="flex justify-between"><span style={{ color: "#cbd5e1" }}>Efectivo</span><span className="tabular-nums">{formatCOP(efectivo)}</span></div>
-              <div className="flex justify-between"><span style={{ color: "#cbd5e1" }}>Transferencia</span><span className="tabular-nums">{formatCOP(transferencia)}</span></div>
-              <div className="border-t pt-3 flex justify-between text-base" style={{ borderColor: "rgba(255,255,255,0.15)" }}><span className="font-semibold">Neto caja</span><span className="font-bold tabular-nums text-lg" style={{ color: "#ecc236" }}>{formatCOP(ventas)}</span></div>
+        </div>
+        <div className="p-3 grid md:grid-cols-2 lg:grid-cols-3 gap-2">
+          {facturasVisibles.length===0 && <p className="md:col-span-3 text-sm text-center py-6" style={{ color: "#75818c" }}>Cobra en Caja para generar facturas.</p>}
+          {facturasVisibles.map((f)=>(
+            <div key={f.id} className="flex justify-between items-center border rounded-lg p-3 hover:bg-[#f8fafc]" style={{ borderColor: "#e3e8ef", background: "white" }}>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold truncate" style={{ color: "#030616" }}>{f.consecutivo} <span className="font-normal" style={{ color: "#75818c" }}>· M{f.numeroMesa}</span></p>
+                <p className="text-xs truncate" style={{ color: "#56657a" }}>{formatDate(f.createdAt)} · <span className="capitalize">{f.medioPago}</span> · {formatCOP(f.total)}</p>
+              </div>
+              <Button size="sm" variant="outline" className="h-7 text-xs rounded-md shrink-0 ml-2" onClick={()=>{ setFacturaSel(f.id); setTimeout(()=>printElement("print-factura", paper),150); }}>Reimprimir</Button>
             </div>
-          </div>
+          ))}
+          {facturaSel && facturas.find((f)=>f.id===facturaSel) && <div className="hidden print:block"><FacturaPrint factura={facturas.find((f)=>f.id===facturaSel)!} paper={paper} /></div>}
         </div>
       </div>
     </div>
