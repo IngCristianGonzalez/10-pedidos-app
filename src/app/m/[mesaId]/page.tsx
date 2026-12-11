@@ -341,12 +341,12 @@ export default function MesaPublicPage() {
                       <div className="flex min-w-0 flex-1 flex-col">
                         <p className="font-semibold leading-tight break-words">{p.nombre}</p>
                         <p className="mt-1 text-xs text-zinc-500 break-words whitespace-normal">{p.descripcion}</p>
-                        <div className="mt-auto flex justify-between items-end pt-3">
+                        <div className="mt-auto flex flex-col gap-2 pt-3 sm:flex-row sm:justify-between sm:items-center">
                           <span className="text-lg font-black text-[#FF6B00]">{formatCOP(p.precio)}</span>
                           {isOpen ? (
-                            <button onClick={() => addToCart(p.id)} className="rounded-full bg-[#FF6B00] px-4 py-2 text-xs font-black text-white hover:bg-[#E55F00]">Agregar</button>
+                            <button onClick={() => addToCart(p.id)} className="w-full sm:w-auto rounded-full bg-[#FF6B00] px-6 py-2.5 text-sm font-black text-white hover:bg-[#E55F00] min-h-[40px]">Agregar</button>
                           ) : (
-                            <span className="rounded-full border bg-zinc-100 px-4 py-2 text-xs font-bold text-zinc-500">Cerrado</span>
+                            <span className="w-full sm:w-auto text-center rounded-full border bg-zinc-100 px-6 py-2.5 text-sm font-bold text-zinc-500 min-h-[40px] grid place-items-center">Cerrado</span>
                           )}
                         </div>
                       </div>
