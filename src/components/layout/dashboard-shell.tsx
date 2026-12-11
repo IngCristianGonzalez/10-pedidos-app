@@ -6,6 +6,30 @@ import { Button } from "@/components/ui/button";
 import { Rol } from "@/types";
 import { useState } from "react";
 
+const ICONS: Record<string, React.ReactNode> = {
+  Mesas: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="10" width="18" height="8" rx="1"/><path d="M7 18v2M17 18v2M3 14h18"/></svg>
+  ),
+  Pedidos: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M9 5h6"/><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12h6M9 16h6"/></svg>
+  ),
+  Cocina: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M6 13a3 3 0 1 0 3-3 3 3 0 0 0-3 3Z"/><path d="M12 10a3 3 0 1 0 3 3 3 3 0 0 0-3-3Z"/><path d="M18 13a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z"/><path d="M8 16c1.5 2 5.5 2 8 0"/></svg>
+  ),
+  Caja: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 11h10M9 15h6"/><circle cx="12" cy="15" r="1" fill="currentColor" stroke="none"/></svg>
+  ),
+  Productos: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M12 2 3 7v10l9 5 9-5V7Z"/><path d="M12 22V12"/><path d="M3 7 12 12 21 7"/></svg>
+  ),
+  Reportes: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M3 3v18h18"/><path d="M7 16V10"/><path d="M12 16V7"/><path d="M17 16v-4"/></svg>
+  ),
+  "Mi cuenta": (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+  ),
+};
+
 const NAV: { href: string; label: string; roles: Rol[] }[] = [
   { href: "/mesas", label: "Mesas", roles: ["admin", "mesero"] },
   { href: "/pedidos", label: "Pedidos", roles: ["admin", "mesero"] },
@@ -33,8 +57,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#fbfbfd] flex">
-      {/* Sidebar desktop - Apple material dark */}
-      <aside className="hidden md:flex w-64 flex-col material-dark text-white border-r border-white/10">
+      {/* Sidebar desktop - negro sólido */}
+      <aside className="hidden md:flex w-64 flex-col bg-black text-white border-r border-white/10">
         <div className="p-5 flex items-center gap-3 border-b border-white/10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/images/logo-gigi.jpeg" alt="Gigi Papas" className="w-10 h-10 rounded-xl object-cover border border-white/20" />
@@ -52,6 +76,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 href={n.href}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition duration-100 active:scale-[0.98] ${active ? "bg-[#FF6B00] text-white shadow-sm" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
               >
+                <span className={active ? "text-white" : "text-white/60"}>{ICONS[n.label]}</span>
                 {n.label}
               </Link>
             );
@@ -68,7 +93,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile + content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden material-dark text-white p-3 flex items-center justify-between sticky top-0 z-30">
+        <header className="md:hidden bg-black text-white p-3 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-2">
             <button onClick={() => setOpen(!open)} className="p-2 rounded-xl bg-white/10 active:scale-95 transition">Menu</button>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -78,9 +103,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <span className="text-xs bg-[#FF6B00] px-2 py-1 rounded-full capitalize tracking-wide">{user.rol}</span>
         </header>
         {open && (
-          <div className="md:hidden material-dark text-white p-3 space-y-1 border-t border-white/10">
+          <div className="md:hidden bg-[#0a0a0a] text-white p-3 space-y-1 border-t border-white/10">
             {filtered.map((n) => (
-              <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10">
+              <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="flex items-center gap-3 px-3 py-2 rounded-xl bg-white/10">
+                <span className="text-white/70">{ICONS[n.label]}</span>
                 {n.label}
               </Link>
             ))}
