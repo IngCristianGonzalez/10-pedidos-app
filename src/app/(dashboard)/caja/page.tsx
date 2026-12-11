@@ -287,7 +287,7 @@ export default function CajaPage() {
           <div className="text-center border-b border-dashed pb-3 mb-3">
             <div className="flex justify-center mb-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/logo-gigi.jpeg" alt="Gigi Papas" style={{ width: paper === "58mm" ? "12mm" : "16mm", height: paper === "58mm" ? "12mm" : "16mm", objectFit: "cover" }} className="rounded-full border-2 border-[#FF6B00]" />
+              <img src="/images/logo-gigi.jpeg" alt="Gigi Papas" style={{ width: "80%", height: "auto", display: "block", objectFit: "contain" }} />
             </div>
             <p className="font-bold text-lg tracking-tight text-[#FF6B00]">GIGI PAPAS</p>
             <p className="text-xs tracking-widest">COMIDAS RAPIDAS</p>
