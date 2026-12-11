@@ -1,12 +1,12 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useStore, calcTotal } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { formatCOP, formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea, Label, Select } from "@/components/ui/input";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { DetallePedido, EstadoPedido, ESTADOS_COLOR, ESTADOS_LABEL } from "@/types";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 
@@ -16,18 +16,22 @@ export default function PedidosPage() {
   const [mesa, setMesa] = useState("1");
   const [notas, setNotas] = useState("");
   const [carrito, setCarrito] = useState<DetallePedido[]>([]);
-  const [filtroEstado, setFiltroEstado] = useState<string>(user?.rol === "mesero" ? "pendiente" : "todos");
-  const [soloPendientes, setSoloPendientes] = useState(user?.rol === "mesero");
+  // UX: pendientes y recientes por defecto para todos
+  const [filtroEstado, setFiltroEstado] = useState<string>("pendiente");
+  const [soloPendientes, setSoloPendientes] = useState(true);
   const [query, setQuery] = useState("");
   const [confirmPedido, setConfirmPedido] = useState<string | null>(null);
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [verTodos, setVerTodos] = useState(false);
+  const [catMenu, setCatMenu] = useState<string>("todas");
 
-  useEffect(() => {
-    if (user?.rol === "mesero" && !soloPendientes) {
-      setSoloPendientes(true);
-      setFiltroEstado("pendiente");
-    }
-  }, [user?.rol]);
+  const categorias = useMemo(() => Array.from(new Set(productos.map((p) => p.categoria))), [productos]);
+  const productosFiltrados = useMemo(() => {
+    const disp = productos.filter((p) => p.disponible);
+    if (catMenu === "todas") return disp;
+    return disp.filter((p) => p.categoria === catMenu);
+  }, [productos, catMenu]);
 
   const addToCart = (productoId: string) => {
     const p = productos.find((x) => x.id === productoId);
@@ -49,177 +53,178 @@ export default function PedidosPage() {
     const r = await crearPedido({ mesa, items: carrito, notas, creadoPor: user?.id || "u2", esQr: false });
     if (!r.ok) { setAlertMsg(r.error); return; }
     setCarrito([]);
-    setMesa("");
+    setMesa("1");
     setNotas("");
+    setShowCreate(false);
   };
 
-  const pedidosFiltrados = pedidos.filter((p) => {
-    if (soloPendientes && p.estado !== "pendiente") return false;
-    const matchEstado = filtroEstado === "todos" || p.estado === filtroEstado;
-    const matchQuery = query === "" || p.mesa.includes(query) || p.id.toLowerCase().includes(query.toLowerCase());
-    return matchEstado && matchQuery;
-  });
-  const pendientesCount = pedidos.filter((p) => p.estado === "pendiente").length;
+  const pedidosFiltrados = useMemo(() => {
+    let list = pedidos.filter((p) => {
+      if (soloPendientes && p.estado !== "pendiente") return false;
+      const matchEstado = filtroEstado === "todos" || p.estado === filtroEstado;
+      const matchQuery = query === "" || p.mesa.includes(query) || p.id.toLowerCase().includes(query.toLowerCase());
+      return matchEstado && matchQuery;
+    });
+    list = list.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+    return verTodos ? list : list.slice(0, 10);
+  }, [pedidos, soloPendientes, filtroEstado, query, verTodos]);
 
+  const pendientesCount = pedidos.filter((p) => p.estado === "pendiente").length;
   const totalCarrito = calcTotal(carrito);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Pedidos</h1>
-        <div className="flex gap-2 flex-wrap items-center">
-          <label className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-sm font-medium cursor-pointer select-none ${soloPendientes ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white hover:bg-zinc-50"}`}>
-            <input type="checkbox" checked={soloPendientes} onChange={(e) => { setSoloPendientes(e.target.checked); if (e.target.checked) setFiltroEstado("pendiente"); }} className="accent-[#FF6B00]" />
-            Solo pendientes {pendientesCount > 0 && <span className={`px-1.5 py-0.5 rounded-full text-xs ${soloPendientes ? "bg-white text-[#FF6B00]" : "bg-[#FF6B00] text-white"}`}>{pendientesCount}</span>}
-          </label>
-          <Input placeholder="Buscar mesa o ID" value={query} onChange={(e) => setQuery(e.target.value)} className="w-40" />
-          <Select value={filtroEstado} onChange={(e) => { setFiltroEstado(e.target.value); if (e.target.value !== "pendiente") setSoloPendientes(false); else setSoloPendientes(true); }}>
-            <option value="todos">Todos</option>
-            <option value="pendiente">Pendiente</option>
-            <option value="en_preparacion">En preparación</option>
-            <option value="listo">Listo</option>
-            <option value="entregado">Entregado</option>
-            <option value="pagado">Pagado</option>
-          </Select>
+    <div className="flex flex-col h-[calc(100vh-88px)] gap-3">
+      {/* Header compacto: un solo CTA */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-black tracking-tight">Pedidos</h1>
+          <span className="text-xs bg-zinc-900 text-white px-2.5 py-1 rounded-full tabular-nums">{pedidosFiltrados.length} recientes</span>
+          {pendientesCount > 0 && <span className="text-xs bg-[#FF6B00] text-white px-2.5 py-1 rounded-full tabular-nums">{pendientesCount} pendientes</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          <Input placeholder="Mesa o ID" value={query} onChange={(e) => setQuery(e.target.value)} className="w-32 h-9" />
+          <Button onClick={() => setShowCreate(true)} className="bg-[#FF6B00] hover:bg-[#E55F00]">+ Nuevo pedido</Button>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-[1.4fr_0.9fr] gap-6">
-        {/* Menú */}
-        <Card>
-          <CardHeader className="flex flex-row justify-between items-center">
-            <p className="font-semibold tracking-tight">Menu</p>
-            <span className="text-xs bg-zinc-100 px-2 py-1 rounded-full tabular-nums">{productos.filter((p) => p.disponible).length} disponibles</span>
-          </CardHeader>
-          <CardContent>
-            <div className="grid sm:grid-cols-2 gap-3 max-h-[520px] overflow-auto pr-1">
-              {productos.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => addToCart(p.id)}
-                  disabled={!p.disponible}
-                  className={`text-left border rounded-xl p-3 hover:border-[#FF6B00] hover:bg-orange-50 transition flex gap-3 ${!p.disponible ? "opacity-50 grayscale" : ""}`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.imagen} alt={p.nombre} className="w-16 h-16 rounded-lg object-cover flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-sm leading-tight truncate">{p.nombre}</p>
-                    <p className="text-xs text-zinc-500 line-clamp-1">{p.descripcion}</p>
-                    <p className="font-black text-[#FF6B00] text-sm mt-1">{formatCOP(p.precio)}</p>
-                  </div>
-                  <span className="text-[#FF6B00] font-black text-xl">+</span>
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Carrito */}
-        <Card className="border-[#FF6B00]/20">
-          <CardHeader>
-            <p className="font-semibold tracking-tight">Pedido</p>
-            <p className="text-xs text-zinc-500">Selecciona mesa y productos</p>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Mesa</Label>
-                <Select value={mesa} onChange={(e) => setMesa(e.target.value)}>
-                  {mesas.map((m) => (
-                    <option key={m.id} value={m.numero}>
-                      Mesa {m.numero} {m.estado}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div className="flex flex-col justify-end">
-                <p className="text-xs text-zinc-500">Items</p>
-                <p className="font-black text-lg">{carrito.reduce((a, i) => a + i.cantidad, 0)} • {formatCOP(totalCarrito)}</p>
-              </div>
-            </div>
-
-            {carrito.length === 0 ? (
-              <p className="text-sm text-zinc-400 text-center py-6 border-2 border-dashed rounded-xl">Carrito vacío toca un producto</p>
-            ) : (
-              <div className="space-y-2 max-h-64 overflow-auto">
-                {carrito.map((i) => (
-                  <div key={i.productoId} className="flex justify-between items-center bg-zinc-50 rounded-lg p-2">
-                    <div className="flex-1">
-                      <p className="font-semibold text-sm">{i.nombre}</p>
-                      <p className="text-xs text-zinc-500">{formatCOP(i.precio)} x {i.cantidad} = {formatCOP(i.subtotal)}</p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Button size="sm" variant="outline" onClick={() => updateQty(i.productoId, i.cantidad - 1)}>-</Button>
-                      <span className="w-6 text-center text-sm font-bold">{i.cantidad}</span>
-                      <Button size="sm" variant="outline" onClick={() => updateQty(i.productoId, i.cantidad + 1)}>+</Button>
-                      <Button size="sm" variant="ghost" className="text-red-600" onClick={() => updateQty(i.productoId, 0)}>×</Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div>
-              <Label>Notas cocina</Label>
-              <Textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Sin cebolla, extra queso..." rows={2} />
-            </div>
-
-            <div className="bg-black text-white rounded-xl p-3 flex justify-between items-center">
-              <span className="font-bold">Total</span>
-              <span className="font-black text-[#FF6B00] text-xl">{formatCOP(totalCarrito)}</span>
-            </div>
-
-            <Button className="w-full" size="lg" onClick={handleCrear} disabled={carrito.length === 0 || !mesa}>
-              Crear pedido Mesa {mesa || "?"}
-            </Button>
-            {carrito.length > 0 && <Button variant="outline" className="w-full" onClick={() => setCarrito([])}>Vaciar</Button>}
-          </CardContent>
-        </Card>
+      {/* Filtros minimalistas en una línea */}
+      <div className="flex flex-wrap items-center gap-2 shrink-0 text-sm">
+        <label className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer select-none ${soloPendientes ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white hover:bg-zinc-50"}`}>
+          <input type="checkbox" checked={soloPendientes} onChange={(e) => { setSoloPendientes(e.target.checked); setFiltroEstado(e.target.checked ? "pendiente" : "todos"); setVerTodos(false); }} className="accent-[#FF6B00]" />
+          Solo pendientes
+        </label>
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {["todos","pendiente","en_preparacion","listo","entregado","pagado"].map((est) => (
+            <button key={est} onClick={() => { setFiltroEstado(est); setSoloPendientes(est==="pendiente"); setVerTodos(false); }} className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border capitalize ${filtroEstado===est ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>{est==="todos" ? "Todos" : ESTADOS_LABEL[est as EstadoPedido]}</button>
+          ))}
+        </div>
       </div>
 
-      {/* Lista pedidos */}
-      <div className="space-y-3">
-        <h2 className="font-bold text-lg">Pedidos recientes {pedidosFiltrados.length} / {pedidos.length}</h2>
-        {pedidosFiltrados.map((p) => (
-          <Card key={p.id}>
-            <CardContent className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="font-black">{p.id}</p>
-                  <Badge className={ESTADOS_COLOR[p.estado]}>{ESTADOS_LABEL[p.estado]}</Badge>
-                  <span className="text-sm bg-zinc-100 px-2 py-0.5 rounded-full">Mesa {p.mesa}</span>
-                  {p.medioPago === "transferencia" && (
-                    <span className="text-[10px] bg-blue-100 border border-blue-200 text-blue-700 px-1.5 py-0.5 rounded-full font-bold">💳 Transferencia</span>
-                  )}
-                  {p.esQr && <span className="text-[10px] bg-purple-100 border border-purple-200 text-purple-700 px-1.5 py-0.5 rounded-full font-bold">QR</span>}
+      {/* Lista que ocupa el alto y hace scroll interno */}
+      <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <CardContent className="flex-1 min-h-0 overflow-auto p-2 space-y-2">
+          {pedidosFiltrados.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center py-10 text-center">
+              <p className="text-sm text-zinc-500">Sin pedidos pendientes recientes</p>
+              <Button size="sm" className="mt-3" onClick={() => setShowCreate(true)}>Crear tu primer pedido</Button>
+            </div>
+          ) : (
+            pedidosFiltrados.map((p) => (
+              <div key={p.id} className="flex flex-col md:flex-row md:items-center justify-between gap-2 border rounded-xl p-3 hover:bg-zinc-50 transition">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-black text-sm">{p.id}</p>
+                    <Badge className={`${ESTADOS_COLOR[p.estado]} text-[11px]`}>{ESTADOS_LABEL[p.estado]}</Badge>
+                    <span className="text-xs bg-zinc-900 text-white px-2 py-0.5 rounded-full">Mesa {p.mesa}</span>
+                    <span className="text-xs font-bold text-[#FF6B00]">{formatCOP(p.total)}</span>
+                    {p.medioPago === "transferencia" && <span className="text-[10px] bg-blue-100 border border-blue-200 text-blue-700 px-1.5 py-0.5 rounded-full font-bold">Transferencia</span>}
+                    {p.esQr && <span className="text-[10px] bg-purple-100 border border-purple-200 text-purple-700 px-1.5 py-0.5 rounded-full font-bold">QR</span>}
+                  </div>
+                  <p className="text-xs text-zinc-600 mt-1 truncate">{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(" · ")}</p>
+                  <p className="text-[11px] text-zinc-400">{formatDate(p.createdAt)} · {p.notas || "sin notas"}</p>
                 </div>
-                <p className="text-sm text-zinc-600 mt-1">{p.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(" • ")}</p>
-                <p className="text-xs text-zinc-400">{formatDate(p.createdAt)} • {p.notas || "sin notas"} • {formatCOP(p.total)}</p>
+                <div className="flex items-center gap-1 shrink-0 flex-wrap">
+                  {(["pendiente", "en_preparacion", "listo"] as EstadoPedido[]).map((est) => (
+                    <button key={est} onClick={() => avanzarPedido(p.id, { estado: est })} className={`text-[11px] px-2.5 py-1 rounded-full border font-bold ${p.estado === est ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white hover:bg-zinc-100"}`}>{ESTADOS_LABEL[est]}</button>
+                  ))}
+                  <Button size="sm" variant="ghost" className="h-7 text-xs text-red-600" onClick={() => setConfirmPedido(p.id)}>Eliminar</Button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1">
-                {(["pendiente", "en_preparacion", "listo", "entregado", "pagado"] as EstadoPedido[]).map((est) => (
-                  <button
-                    key={est}
-                    onClick={() => avanzarPedido(p.id, { estado: est })}
-                    className={`text-xs px-2 py-1 rounded-full border font-semibold ${p.estado === est ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white hover:bg-zinc-50"}`}
-                  >
-                    {ESTADOS_LABEL[est]}
-                  </button>
-                ))}
-                <Button size="sm" variant="ghost" className="text-red-600" onClick={() => setConfirmPedido(p.id)}>Eliminar</Button>
+            ))
+          )}
+          {pedidosFiltrados.length > 0 && !verTodos && pedidos.length > 10 && (
+            <button onClick={() => setVerTodos(true)} className="w-full text-xs font-bold text-zinc-500 hover:text-black py-2">Ver todos ({pedidos.length})</button>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Modal único para crear pedido: evita mostrar todo el menú en la pantalla principal */}
+      {showCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowCreate(false)} aria-hidden />
+          <div className="relative w-full max-w-5xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between p-4 border-b shrink-0">
+              <div>
+                <p className="font-black text-lg leading-none">Nuevo pedido</p>
+                <p className="text-xs text-zinc-500">Elige mesa, toca productos y crea — todo aquí</p>
               </div>
-            </CardContent>
-          </Card>
-        ))}
-        {pedidosFiltrados.length === 0 && <p className="text-center text-zinc-400 py-6">Sin pedidos con ese filtro</p>}
-      </div>
-      <ConfirmModal
-        open={!!confirmPedido}
-        onClose={() => setConfirmPedido(null)}
-        onConfirm={() => { if (confirmPedido) deletePedido(confirmPedido); }}
-        title="¿Eliminar pedido?"
-        description="Esta acción eliminará el pedido y no se puede deshacer."
-      />
+              <button onClick={() => setShowCreate(false)} className="h-8 w-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center">×</button>
+            </div>
+            <div className="flex-1 min-h-0 grid lg:grid-cols-[1.5fr_0.9fr] gap-0 overflow-hidden">
+              {/* Menú dentro del modal */}
+              <div className="min-h-0 flex flex-col border-r">
+                <div className="p-3 flex gap-2 overflow-x-auto shrink-0 border-b bg-zinc-50">
+                  <button onClick={() => setCatMenu("todas")} className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border ${catMenu==="todas" ? "bg-black text-white border-black" : "bg-white"}`}>Todas</button>
+                  {categorias.map((cat) => (
+                    <button key={cat} onClick={() => setCatMenu(cat)} className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border capitalize ${catMenu===cat ? "bg-black text-white border-black" : "bg-white"}`}>{cat}</button>
+                  ))}
+                  <span className="ml-auto text-xs bg-white border px-2 py-1 rounded-full tabular-nums shrink-0">{productosFiltrados.length} disponibles</span>
+                </div>
+                <div className="flex-1 overflow-auto p-3 grid sm:grid-cols-2 gap-3 content-start">
+                  {productosFiltrados.map((p) => (
+                    <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-xl p-3 hover:border-[#FF6B00] hover:bg-orange-50 transition flex gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.imagen} alt={p.nombre} className="w-14 h-14 rounded-lg object-cover shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-sm leading-tight truncate">{p.nombre}</p>
+                        <p className="text-xs text-zinc-500 line-clamp-1">{p.descripcion}</p>
+                        <p className="font-black text-[#FF6B00] text-sm">{formatCOP(p.precio)}</p>
+                      </div>
+                      <span className="text-[#FF6B00] font-black">+</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {/* Carrito dentro del modal */}
+              <div className="min-h-0 flex flex-col p-4 gap-3 overflow-auto">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label>Mesa</Label>
+                    <Select value={mesa} onChange={(e) => setMesa(e.target.value)}>
+                      {mesas.map((m) => <option key={m.id} value={m.numero}>Mesa {m.numero} — {m.estado}</option>)}
+                    </Select>
+                  </div>
+                  <div className="flex flex-col justify-end">
+                    <p className="text-xs text-zinc-500">Total</p>
+                    <p className="font-black text-lg">{formatCOP(totalCarrito)} · {carrito.reduce((a,i)=>a+i.cantidad,0)} ítems</p>
+                  </div>
+                </div>
+                {carrito.length === 0 ? (
+                  <p className="text-sm text-zinc-400 text-center py-6 border-2 border-dashed rounded-xl">Toca un producto para agregarlo</p>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-auto">
+                    {carrito.map((i) => (
+                      <div key={i.productoId} className="flex justify-between items-center bg-zinc-50 rounded-lg p-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-sm truncate">{i.nombre}</p>
+                          <p className="text-xs text-zinc-500">{formatCOP(i.precio)} × {i.cantidad} = {formatCOP(i.subtotal)}</p>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => updateQty(i.productoId, i.cantidad - 1)}>-</Button>
+                          <span className="w-6 text-center text-sm font-bold">{i.cantidad}</span>
+                          <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => updateQty(i.productoId, i.cantidad + 1)}>+</Button>
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-600" onClick={() => updateQty(i.productoId, 0)}>×</Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div>
+                  <Label>Notas cocina</Label>
+                  <Textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Sin cebolla, extra queso..." rows={2} />
+                </div>
+                <div className="bg-black text-white rounded-xl p-3 flex justify-between items-center">
+                  <span className="font-bold">Total</span><span className="font-black text-[#FF6B00] text-xl">{formatCOP(totalCarrito)}</span>
+                </div>
+                <Button size="lg" className="w-full bg-[#FF6B00] hover:bg-[#E55F00]" onClick={handleCrear} disabled={carrito.length===0 || !mesa}>Crear pedido · Mesa {mesa || "?"}</Button>
+                {carrito.length>0 && <Button variant="outline" className="w-full" onClick={()=>setCarrito([])}>Vaciar carrito</Button>}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal open={!!confirmPedido} onClose={() => setConfirmPedido(null)} onConfirm={() => { if (confirmPedido) deletePedido(confirmPedido); }} title="¿Eliminar pedido?" description="Esta acción eliminará el pedido y no se puede deshacer." />
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title="Faltan datos" description={alertMsg ?? ""} />
     </div>
   );
