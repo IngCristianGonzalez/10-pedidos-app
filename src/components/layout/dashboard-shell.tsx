@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Rol } from "@/types";
 import { useState, useEffect, useRef } from "react";
 import { useStore } from "@/lib/store";
-import { hablar, isVozActiva, setVozActiva, desbloquearVoz } from "@/lib/voz";
+import { hablar, isVozActiva, setVozActiva, desbloquearVoz, getVocesEsp, getVozElegida, setVozElegida } from "@/lib/voz";
 
 const ICONS: Record<string, React.ReactNode> = {
   Mesas: (
@@ -49,11 +49,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const { pedidos } = useStore();
   const [vozOn, setVozOn] = useState(true);
+  const [voces, setVoces] = useState<SpeechSynthesisVoice[]>([]);
+  const [vozUri, setVozUri] = useState<string | null>(null);
   const [toastVoz, setToastVoz] = useState<string | null>(null);
   const prevPedidosRef = useRef<Map<string, string>>(new Map());
   const hydradoRef = useRef(false);
 
-  useEffect(() => { setVozOn(isVozActiva()); }, []);
+  useEffect(() => { setVozOn(isVozActiva()); setVozUri(getVozElegida()); const load = () => setVoces(getVocesEsp()); load(); window.speechSynthesis?.addEventListener("voiceschanged", load); return () => window.speechSynthesis?.removeEventListener("voiceschanged", load); }, []);
   // Notificaciones por voz + banner visual: pendiente y listo
   useEffect(() => {
     if (!hydradoRef.current) {
@@ -132,8 +134,20 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           >
             <span aria-hidden>{vozOn ? "🔊" : "🔇"}</span> {vozOn ? "Voz: Pedidos" : "Voz apagada"}
           </button>
+          {vozOn && voces.length > 0 && (
+            <select
+              value={vozUri || ""}
+              onChange={(e) => { const v = e.target.value; setVozUri(v || null); if (v) setVozElegida(v); else localStorage.removeItem("gigi_voz_vozuri"); desbloquearVoz(); setTimeout(()=>hablar("Pedido pendiente mesa uno, prueba de voz"), 150); }}
+              className="w-full bg-white/10 text-white text-xs rounded-xl px-2 py-2 border border-white/10"
+            >
+              <option value="" className="text-black">Voz automática (es)</option>
+              {voces.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI} className="text-black">{v.name} — {v.lang}</option>
+              ))}
+            </select>
+          )}
           <button
-            onClick={() => { desbloquearVoz(); hablar("Pedido pendiente mesa uno, prueba de voz"); }}
+            onClick={() => { desbloquearVoz(); hablar("Pedido pendiente... mesa uno, prueba de voz"); }}
             className="w-full text-[11px] text-white/60 hover:text-white underline"
           >Probar voz</button>
           <Button variant="ghost" size="sm" className="w-full bg-white/10 text-white hover:bg-white/15 border border-white/10" onClick={handleLogout}>

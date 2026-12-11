@@ -1,6 +1,7 @@
 "use client";
 
 const KEY = "gigi_voz_activa";
+const KEY_VOZ = "gigi_voz_vozuri";
 
 export function isVozActiva(): boolean {
   try {
@@ -13,6 +14,18 @@ export function isVozActiva(): boolean {
 }
 export function setVozActiva(v: boolean) {
   try { localStorage.setItem(KEY, v ? "1" : "0"); } catch {}
+}
+export function getVozElegida(): string | null {
+  try { return localStorage.getItem(KEY_VOZ); } catch { return null; }
+}
+export function setVozElegida(uri: string) {
+  try { localStorage.setItem(KEY_VOZ, uri); } catch {}
+}
+export function getVocesEsp(): SpeechSynthesisVoice[] {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
+  const todas = window.speechSynthesis.getVoices();
+  const es = todas.filter((v) => v.lang.toLowerCase().startsWith("es"));
+  return es.length > 0 ? es : todas;
 }
 
 export function desbloquearVoz() {
@@ -47,8 +60,10 @@ export function hablar(texto: string) {
     u.rate = 0.82;
     u.pitch = 0.92;
     u.volume = 1;
-    const es = voces.find((v) => v.lang.toLowerCase().startsWith("es"));
-    if (es) u.voice = es;
+    const elegidaUri = getVozElegida();
+    const elegida = elegidaUri ? voces.find((v) => v.voiceURI === elegidaUri) : null;
+    const es = elegida || voces.find((v) => v.lang.toLowerCase().startsWith("es"));
+    if (es) { u.voice = es; u.lang = es.lang; }
     u.onerror = (e) => console.error("[voz] utterance error", e);
     window.speechSynthesis.speak(u);
     // Chrome bug: a veces queda paused justo después de speak
