@@ -64,10 +64,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     for (const p of pedidos) {
       const prev = prevPedidosRef.current.get(p.id);
       let msg: string | null = null;
-      if (!prev && p.estado === "pendiente") msg = `Pedido pendiente mesa ${p.mesa}`;
+      if (!prev && p.estado === "pendiente") msg = `Pedido pendiente... mesa ${p.mesa}`;
       else if (prev && prev !== p.estado) {
-        if (p.estado === "pendiente") msg = `Pedido pendiente mesa ${p.mesa}`;
-        else if (p.estado === "listo") msg = `Pedido listo mesa ${p.mesa}, saliendo de cocina`;
+        if (p.estado === "pendiente") msg = `Pedido pendiente... mesa ${p.mesa}`;
+        else if (p.estado === "listo") msg = `Pedido listo... mesa ${p.mesa}, ... saliendo de cocina`;
       }
       if (msg) {
         hablar(msg);

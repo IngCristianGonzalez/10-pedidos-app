@@ -44,8 +44,8 @@ export function hablar(texto: string) {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(texto);
     u.lang = "es-CO";
-    u.rate = 0.95;
-    u.pitch = 1;
+    u.rate = 0.82;
+    u.pitch = 0.92;
     u.volume = 1;
     const es = voces.find((v) => v.lang.toLowerCase().startsWith("es"));
     if (es) u.voice = es;
