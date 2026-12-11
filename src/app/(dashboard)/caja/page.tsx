@@ -63,11 +63,11 @@ export default function CajaPage() {
 
   const handlePrepagoTransferencia = async () => {
     if (!selected || selected.estado !== "pendiente") return;
-    // Prepago: a preparación, NO libera mesa. Factura generada en servidor.
+    // Prepago: a preparación, NO libera mesa. Factura solo si aún no tiene (evita 409 tras devolución)
     const r = await avanzarPedido(selected.id, {
       estado: "en_preparacion",
       medioPago: "transferencia",
-      crearFactura: true,
+      crearFactura: !selected.facturaId,
     });
     if (!r.ok) { setAlertMsg(r.error); return; }
     setUltimaFacturaId(null);

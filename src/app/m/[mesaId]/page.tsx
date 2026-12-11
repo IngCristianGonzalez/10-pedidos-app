@@ -73,7 +73,7 @@ export default function MesaPublicPage() {
       estado: "en_preparacion",
       medioPago: "transferencia",
       notaRef,
-      crearFactura: true,
+      crearFactura: !pedidoActivo.facturaId,
     });
     if (!r.ok) { setAlertMsg(r.error); return; }
     setShowPago(false);
