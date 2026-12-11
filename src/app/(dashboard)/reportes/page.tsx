@@ -53,7 +53,7 @@ export default function ReportesPage() {
       return true;
     });
   }, [facturas, filtro]);
-  const facturasVisibles = verTodasFacturas ? facturasFiltradas : facturasFiltradas.slice(0, 5);
+  const facturasVisibles = verTodasFacturas ? facturasFiltradas : facturasFiltradas.slice(0, 4);
   const totalFacturas = facturasFiltradas.reduce((a, f) => a + f.total, 0);
 
   const exportCSV = () => {
@@ -91,9 +91,9 @@ export default function ReportesPage() {
           </div>
         </div>
         <div className="px-5 pb-3 flex flex-wrap gap-2 border-t" style={{ borderColor: "#f1f5f9" }}>
-          <Button size="sm" variant="outline" onClick={exportCSV} className="h-8 text-xs rounded-md">Exportar pedidos CSV</Button>
-          <Button size="sm" variant="outline" onClick={exportCSVFacturas} className="h-8 text-xs rounded-md">Exportar facturas CSV</Button>
-          <Button size="sm" onClick={()=>window.print()} className="h-8 text-xs rounded-md text-white" style={{ background: "#143B5E" }}>Imprimir</Button>
+          <Button size="sm" variant="outline" onClick={exportCSV} className="h-8 text-xs rounded-md border-[#FFD8B5] hover:bg-[#FFF7ED]">Exportar pedidos CSV</Button>
+          <Button size="sm" variant="outline" onClick={exportCSVFacturas} className="h-8 text-xs rounded-md border-[#FFD8B5] hover:bg-[#FFF7ED]">Exportar facturas CSV</Button>
+          <Button size="sm" onClick={()=>window.print()} className="h-8 text-xs rounded-md text-white" style={{ background: "#FF6B00" }}>Imprimir</Button>
         </div>
       </div>
 
@@ -114,7 +114,7 @@ export default function ReportesPage() {
           <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#1b2530" }}>{formatCOP(transferencia)}</p>
           <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.filter(p=>p.medioPago==="transferencia").length} pagos</p>
         </div>
-        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef", borderTop: "3px solid #ecc236" }}>
+        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef", borderTop: "3px solid #FF6B00" }}>
           <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>Facturas</p>
           <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#1b2530" }}>{facturasFiltradas.length} · {formatCOP(totalFacturas)}</p>
           <p className="text-xs mt-1" style={{ color: "#45556c" }}>Ticket {formatCOP(ticketPromedio)}</p>
@@ -129,7 +129,7 @@ export default function ReportesPage() {
               <p className="text-sm font-semibold" style={{ color: "#143B5E" }}>Pedidos <span className="font-normal" style={{ color: "#75818c" }}>· {filtro} ({filtrados.length})</span></p>
               <span className="text-xs px-2 py-1 rounded-full border" style={{ borderColor: "#cad5e2", color: "#45556c", background: "white" }}>{pagados.length} pagados</span>
             </div>
-            <div className="max-h-[460px] overflow-auto">
+            <div className="overflow-auto" style={{ maxHeight: filtrados.length > 8 ? "460px" : "auto" }}>
               <table className="w-full text-sm">
                 <thead className="sticky top-0 text-xs" style={{ background: "#143B5E", color: "white" }}>
                   <tr><th className="p-2.5 text-left font-semibold">Pedido</th><th className="p-2.5 font-semibold">Estado</th><th className="p-2.5 font-semibold">Pago</th><th className="p-2.5 text-right font-semibold">Total</th><th className="p-2.5 font-semibold">Fecha</th></tr>
@@ -160,13 +160,13 @@ export default function ReportesPage() {
               <p className="text-sm font-semibold" style={{ color: "#143B5E" }}>Facturas <span className="font-normal" style={{ color: "#75818c" }}>· últimas {facturasVisibles.length} de {facturasFiltradas.length}</span></p>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" className="h-7 text-xs rounded-md" onClick={exportCSVFacturas}>CSV</Button>
-                {facturasFiltradas.length > 5 && (
-                  <Button size="sm" variant="outline" className="h-7 text-xs rounded-md" onClick={()=>setVerTodasFacturas(!verTodasFacturas)}>{verTodasFacturas ? "Ver menos" : `Ver todas (${facturasFiltradas.length})`}</Button>
-                )}
+              {facturasFiltradas.length > 4 && (
+              <Button size="sm" variant="outline" className="h-7 text-xs rounded-md border-[#FFD8B5] text-[#9A3412]" onClick={()=>setVerTodasFacturas(!verTodasFacturas)}>{verTodasFacturas ? "Ver menos" : `Ver todas (${facturasFiltradas.length})`}</Button>
+            )}
               </div>
             </div>
-            <div className="p-3 grid md:grid-cols-2 gap-2">
-              {facturasVisibles.length===0 && <p className="md:col-span-2 text-sm text-center py-6" style={{ color: "#75818c" }}>Cobra en Caja para generar facturas.</p>}
+            <div className="p-3 grid grid-cols-2 gap-2">
+              {facturasVisibles.length===0 && <p className="col-span-2 text-sm text-center py-6" style={{ color: "#75818c" }}>Cobra en Caja para generar facturas.</p>}
               {facturasVisibles.map((f)=>(
                 <div key={f.id} className="flex justify-between items-center border rounded-lg p-3 hover:bg-[#f8fafc]" style={{ borderColor: "#e3e8ef", background: "white" }}>
                   <div className="min-w-0">
