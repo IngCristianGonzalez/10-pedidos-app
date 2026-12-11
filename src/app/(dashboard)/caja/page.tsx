@@ -74,10 +74,17 @@ export default function CajaPage() {
   };
   const handlePrintCocina = (ticketId: string) => {
     setTicketCocinaId(ticketId);
-    setTimeout(() => {
+    setTimeout(async () => {
       printElement(`print-cocina-${ticketId}`, paper);
       const t = ticketsCocina.find((x) => x.id === ticketId);
-      if (t) updateTicketCocina(ticketId, { impresoEn: new Date().toISOString(), reimpresiones: t.impresoEn ? t.reimpresiones + 1 : 0 });
+      if (t) {
+        updateTicketCocina(ticketId, { impresoEn: new Date().toISOString(), reimpresiones: t.impresoEn ? t.reimpresiones + 1 : 0 });
+        const ped = pedidos.find((p) => p.id === t.pedidoId);
+        if (ped && ped.estado === "pendiente") {
+          const r = await avanzarPedido(ped.id, { estado: "en_preparacion" });
+          if (!r.ok) setAlertMsg(r.error);
+        }
+      }
     }, 100);
   };
 

@@ -65,12 +65,16 @@ export default function PedidosPage() {
     setShowCreate(false);
   };
 
-  const handlePrintCocina = (pedidoId: string) => {
+  const handlePrintCocina = async (pedidoId: string) => {
     const pedido = pedidos.find((x) => x.id === pedidoId);
     const ticket = ticketsCocina.find((tk) => tk.pedidoId === pedidoId) || (pedido?.ticketCocinaId ? ticketsCocina.find((tk) => tk.id === pedido.ticketCocinaId) : undefined) || ticketsCocina.find((tk) => tk.id === pedidoId);
     if (!ticket) { setAlertMsg("Aún no hay ticket de cocina para este pedido. Se genera al crear el pedido."); return; }
     printElement(`print-cocina-${ticket.id}`, paper);
     updateTicketCocina(ticket.id, { impresoEn: new Date().toISOString(), reimpresiones: ticket.impresoEn ? ticket.reimpresiones + 1 : 0 });
+    if (pedido && pedido.estado === "pendiente") {
+      const r = await avanzarPedido(pedidoId, { estado: "en_preparacion" });
+      if (!r.ok) setAlertMsg(r.error);
+    }
   };
 
   const pedidosFiltrados = useMemo(() => {
