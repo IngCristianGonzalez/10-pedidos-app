@@ -4,7 +4,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Rol } from "@/types";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useStore } from "@/lib/store";
+import { hablar, isVozActiva, setVozActiva } from "@/lib/voz";
 
 const ICONS: Record<string, React.ReactNode> = {
   Mesas: (
@@ -45,6 +47,31 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const { pedidos } = useStore();
+  const [vozOn, setVozOn] = useState(true);
+  const prevPedidosRef = useRef<Map<string, string>>(new Map());
+  const hydradoRef = useRef(false);
+
+  useEffect(() => { setVozOn(isVozActiva()); }, []);
+  // Notificaciones por voz: pendiente y listo
+  useEffect(() => {
+    // ignora la carga inicial para no leer todo el histórico
+    if (!hydradoRef.current) {
+      prevPedidosRef.current = new Map(pedidos.map((p) => [p.id, p.estado]));
+      hydradoRef.current = true;
+      return;
+    }
+    for (const p of pedidos) {
+      const prev = prevPedidosRef.current.get(p.id);
+      if (!prev && p.estado === "pendiente") {
+        hablar(`Pedido pendiente mesa ${p.mesa}`);
+      } else if (prev && prev !== p.estado) {
+        if (p.estado === "pendiente") hablar(`Pedido pendiente mesa ${p.mesa}`);
+        else if (p.estado === "listo") hablar(`Pedido listo mesa ${p.mesa}, saliendo de cocina`);
+      }
+    }
+    prevPedidosRef.current = new Map(pedidos.map((p) => [p.id, p.estado]));
+  }, [pedidos]);
 
   if (!user) return <div className="p-8 text-center">Cargando...</div>;
 
@@ -82,10 +109,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <div className="p-4 border-t border-white/10">
+        <div className="p-4 border-t border-white/10 space-y-2">
           <p className="text-sm font-medium tracking-tight">{user.nombre}</p>
           <p className="text-xs text-white/50 capitalize tracking-wide">{user.rol} • {user.email}</p>
-          <Button variant="ghost" size="sm" className="mt-3 w-full bg-white/10 text-white hover:bg-white/15 border border-white/10" onClick={handleLogout}>
+          <button
+            onClick={() => { const v = !vozOn; setVozOn(v); setVozActiva(v); if (v) hablar(`Voz activada`); }}
+            className={`w-full flex items-center justify-center gap-2 text-xs font-bold rounded-xl px-3 py-2 border ${vozOn ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white/10 text-white border-white/10"}`}
+            title="Activa lectura en voz alta de pedidos"
+          >
+            <span aria-hidden>{vozOn ? "🔊" : "🔇"}</span> {vozOn ? "Voz: Pedidos" : "Voz apagada"}
+          </button>
+          <Button variant="ghost" size="sm" className="w-full bg-white/10 text-white hover:bg-white/15 border border-white/10" onClick={handleLogout}>
             Cerrar sesion
           </Button>
         </div>
