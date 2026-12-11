@@ -331,16 +331,16 @@ export default function MesaPublicPage() {
                   <h2 className="text-lg font-black capitalize tracking-tight">{cat}</h2>
                   <span className="text-xs bg-zinc-100 px-2 py-0.5 rounded-full">{items.length} opciones</span>
                 </div>
-                <div className="grid sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {items.map((p) => (
-                    <div key={p.id} className="group flex min-w-0 gap-3 rounded-2xl border bg-white p-3 sm:gap-4 sm:p-4 hover:border-[#FF6B00]/30 transition">
-                      <button onClick={() => isOpen && addToCart(p.id)} disabled={!isOpen} className="relative size-24 min-[400px]:size-28 sm:size-36 shrink-0 overflow-hidden rounded-xl border bg-zinc-50 disabled:opacity-60">
+                    <div key={p.id} className="group flex flex-col sm:flex-row min-w-0 gap-3 rounded-2xl border bg-white p-3 sm:p-4 hover:border-[#FF6B00]/30 transition overflow-hidden">
+                      <button onClick={() => isOpen && addToCart(p.id)} disabled={!isOpen} className="relative w-full h-40 sm:w-36 sm:h-36 sm:size-36 shrink-0 overflow-hidden rounded-xl border bg-zinc-50 disabled:opacity-60">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.imagen} alt={p.nombre} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </button>
                       <div className="flex min-w-0 flex-1 flex-col">
-                        <p className="font-semibold leading-tight line-clamp-1">{p.nombre}</p>
-                        <p className="mt-1 line-clamp-2 text-xs text-zinc-500">{p.descripcion}</p>
+                        <p className="font-semibold leading-tight break-words">{p.nombre}</p>
+                        <p className="mt-1 text-xs text-zinc-500 break-words whitespace-normal">{p.descripcion}</p>
                         <div className="mt-auto flex justify-between items-end pt-3">
                           <span className="text-lg font-black text-[#FF6B00]">{formatCOP(p.precio)}</span>
                           {isOpen ? (

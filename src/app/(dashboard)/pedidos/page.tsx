@@ -189,15 +189,17 @@ export default function PedidosPage() {
                 </div>
                 <div className="flex-1 overflow-auto p-2 sm:p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 content-start">
                   {productosFiltrados.map((p) => (
-                    <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-xl p-2.5 sm:p-3 hover:border-[#FF6B00] hover:bg-orange-50 transition flex gap-2 sm:gap-3 w-full min-w-0 overflow-hidden">
+                    <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-xl p-2.5 sm:p-3 hover:border-[#FF6B00] hover:bg-orange-50 transition flex flex-col sm:flex-row gap-2 sm:gap-3 w-full min-w-0 overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.imagen} alt={p.nombre} className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg object-cover shrink-0" />
-                      <div className="flex-1 min-w-0 overflow-hidden">
-                        <p className="font-bold text-sm leading-tight line-clamp-1 break-words">{p.nombre}</p>
-                        <p className="text-xs text-zinc-500 line-clamp-2 break-words leading-snug">{p.descripcion}</p>
-                        <p className="font-black text-[#FF6B00] text-sm">{formatCOP(p.precio)}</p>
+                      <img src={p.imagen} alt={p.nombre} className="w-full h-32 sm:w-14 sm:h-14 rounded-lg object-cover shrink-0" />
+                      <div className="flex-1 min-w-0 overflow-hidden flex flex-col">
+                        <p className="font-bold text-sm leading-tight break-words">{p.nombre}</p>
+                        <p className="text-xs text-zinc-500 break-words whitespace-normal leading-snug">{p.descripcion}</p>
+                        <div className="flex items-center justify-between mt-1">
+                          <p className="font-black text-[#FF6B00] text-sm">{formatCOP(p.precio)}</p>
+                          <span className="text-[#FF6B00] font-black shrink-0">+</span>
+                        </div>
                       </div>
-                      <span className="text-[#FF6B00] font-black shrink-0 self-center">+</span>
                     </button>
                   ))}
                 </div>
