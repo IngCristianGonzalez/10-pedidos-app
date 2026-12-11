@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Rol } from "@/types";
 import { useState, useEffect, useRef } from "react";
 import { useStore } from "@/lib/store";
-import { hablar, isVozActiva, setVozActiva } from "@/lib/voz";
+import { hablar, isVozActiva, setVozActiva, desbloquearVoz } from "@/lib/voz";
 
 const ICONS: Record<string, React.ReactNode> = {
   Mesas: (
@@ -49,13 +49,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const { pedidos } = useStore();
   const [vozOn, setVozOn] = useState(true);
+  const [toastVoz, setToastVoz] = useState<string | null>(null);
   const prevPedidosRef = useRef<Map<string, string>>(new Map());
   const hydradoRef = useRef(false);
 
   useEffect(() => { setVozOn(isVozActiva()); }, []);
-  // Notificaciones por voz: pendiente y listo
+  // Notificaciones por voz + banner visual: pendiente y listo
   useEffect(() => {
-    // ignora la carga inicial para no leer todo el histórico
     if (!hydradoRef.current) {
       prevPedidosRef.current = new Map(pedidos.map((p) => [p.id, p.estado]));
       hydradoRef.current = true;
@@ -63,11 +63,24 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     }
     for (const p of pedidos) {
       const prev = prevPedidosRef.current.get(p.id);
-      if (!prev && p.estado === "pendiente") {
-        hablar(`Pedido pendiente mesa ${p.mesa}`);
-      } else if (prev && prev !== p.estado) {
-        if (p.estado === "pendiente") hablar(`Pedido pendiente mesa ${p.mesa}`);
-        else if (p.estado === "listo") hablar(`Pedido listo mesa ${p.mesa}, saliendo de cocina`);
+      let msg: string | null = null;
+      if (!prev && p.estado === "pendiente") msg = `Pedido pendiente mesa ${p.mesa}`;
+      else if (prev && prev !== p.estado) {
+        if (p.estado === "pendiente") msg = `Pedido pendiente mesa ${p.mesa}`;
+        else if (p.estado === "listo") msg = `Pedido listo mesa ${p.mesa}, saliendo de cocina`;
+      }
+      if (msg) {
+        hablar(msg);
+        setToastVoz(msg);
+        setTimeout(() => setToastVoz((cur) => (cur === msg ? null : cur)), 4000);
+        // beep de respaldo si la voz falla (AudioContext)
+        try {
+          const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+          const o = ctx.createOscillator(); const g = ctx.createGain();
+          o.type = "sine"; o.frequency.value = p.estado === "listo" ? 880 : 660;
+          o.connect(g); g.connect(ctx.destination);
+          g.gain.value = 0.12; o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 220);
+        } catch {}
       }
     }
     prevPedidosRef.current = new Map(pedidos.map((p) => [p.id, p.estado]));
@@ -113,12 +126,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <p className="text-sm font-medium tracking-tight">{user.nombre}</p>
           <p className="text-xs text-white/50 capitalize tracking-wide">{user.rol} • {user.email}</p>
           <button
-            onClick={() => { const v = !vozOn; setVozOn(v); setVozActiva(v); if (v) hablar(`Voz activada`); }}
+            onClick={() => { const v = !vozOn; setVozOn(v); setVozActiva(v); desbloquearVoz(); if (v) setTimeout(()=>hablar(`Voz activada, mesa uno prueba`), 200); }}
             className={`w-full flex items-center justify-center gap-2 text-xs font-bold rounded-xl px-3 py-2 border ${vozOn ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white/10 text-white border-white/10"}`}
             title="Activa lectura en voz alta de pedidos"
           >
             <span aria-hidden>{vozOn ? "🔊" : "🔇"}</span> {vozOn ? "Voz: Pedidos" : "Voz apagada"}
           </button>
+          <button
+            onClick={() => { desbloquearVoz(); hablar("Pedido pendiente mesa uno, prueba de voz"); }}
+            className="w-full text-[11px] text-white/60 hover:text-white underline"
+          >Probar voz</button>
           <Button variant="ghost" size="sm" className="w-full bg-white/10 text-white hover:bg-white/15 border border-white/10" onClick={handleLogout}>
             Cerrar sesion
           </Button>
@@ -145,6 +162,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
             <button onClick={handleLogout} className="w-full text-left px-3 py-2 rounded-xl bg-white/10 mt-2 text-sm">Cerrar sesion {user.nombre}</button>
+          </div>
+        )}
+        {toastVoz && (
+          <div className="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-black text-white px-4 py-2 rounded-full text-sm font-bold shadow-lg border border-white/20 flex items-center gap-2">
+            <span aria-hidden>🔔</span> {toastVoz}
           </div>
         )}
         <main className="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto">{children}</main>
