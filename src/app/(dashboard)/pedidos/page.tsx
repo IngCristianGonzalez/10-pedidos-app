@@ -167,9 +167,9 @@ export default function PedidosPage() {
 
       {/* Modal único para crear pedido: evita mostrar todo el menú en la pantalla principal */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowCreate(false)} aria-hidden />
-          <div className="relative w-full max-w-5xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border flex flex-col overflow-hidden">
+          <div className="relative w-full max-w-[96vw] sm:max-w-5xl max-h-[88vh] sm:max-h-[90vh] bg-white rounded-2xl shadow-2xl border flex flex-col overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b shrink-0">
               <div>
                 <p className="font-black text-lg leading-none">Nuevo pedido</p>
@@ -177,9 +177,9 @@ export default function PedidosPage() {
               </div>
               <button onClick={() => setShowCreate(false)} className="h-8 w-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center">×</button>
             </div>
-            <div className="flex-1 min-h-0 grid lg:grid-cols-[1.5fr_0.9fr] gap-0 overflow-hidden">
+            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1.5fr_0.9fr] gap-0 overflow-hidden overflow-y-auto lg:overflow-hidden">
               {/* Menú dentro del modal */}
-              <div className="min-h-0 flex flex-col border-r">
+              <div className="min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r">
                 <div className="p-3 flex gap-2 overflow-x-auto shrink-0 border-b bg-zinc-50">
                   <button onClick={() => setCatMenu("todas")} className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border ${catMenu==="todas" ? "bg-black text-white border-black" : "bg-white"}`}>Todas</button>
                   {categorias.map((cat) => (
@@ -187,24 +187,24 @@ export default function PedidosPage() {
                   ))}
                   <span className="ml-auto text-xs bg-white border px-2 py-1 rounded-full tabular-nums shrink-0">{productosFiltrados.length} disponibles</span>
                 </div>
-                <div className="flex-1 overflow-auto p-3 grid sm:grid-cols-2 gap-3 content-start">
+                <div className="flex-1 overflow-auto p-2 sm:p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 content-start">
                   {productosFiltrados.map((p) => (
-                    <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-xl p-3 hover:border-[#FF6B00] hover:bg-orange-50 transition flex gap-3">
+                    <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-xl p-2.5 sm:p-3 hover:border-[#FF6B00] hover:bg-orange-50 transition flex gap-2 sm:gap-3 w-full min-w-0 overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.imagen} alt={p.nombre} className="w-14 h-14 rounded-lg object-cover shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-bold text-sm leading-tight truncate">{p.nombre}</p>
-                        <p className="text-xs text-zinc-500 line-clamp-1">{p.descripcion}</p>
+                      <img src={p.imagen} alt={p.nombre} className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg object-cover shrink-0" />
+                      <div className="flex-1 min-w-0 overflow-hidden">
+                        <p className="font-bold text-sm leading-tight line-clamp-1 break-words">{p.nombre}</p>
+                        <p className="text-xs text-zinc-500 line-clamp-2 break-words leading-snug">{p.descripcion}</p>
                         <p className="font-black text-[#FF6B00] text-sm">{formatCOP(p.precio)}</p>
                       </div>
-                      <span className="text-[#FF6B00] font-black">+</span>
+                      <span className="text-[#FF6B00] font-black shrink-0 self-center">+</span>
                     </button>
                   ))}
                 </div>
               </div>
               {/* Carrito dentro del modal */}
-              <div className="min-h-0 flex flex-col p-4 gap-3 overflow-auto">
-                <div className="grid grid-cols-2 gap-3">
+              <div className="min-h-0 flex flex-col p-3 sm:p-4 gap-3 overflow-auto">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <Label>Mesa</Label>
                     <Select value={mesa} onChange={(e) => setMesa(e.target.value)}>
