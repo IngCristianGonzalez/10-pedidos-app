@@ -92,37 +92,37 @@ export default function PedidosPage() {
   const totalCarrito = calcTotal(carrito);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-88px)] gap-3">
-      {/* Header compacto: un solo CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-3 pb-4">
+      {/* Header compacto: un solo CTA - responsive */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-black tracking-tight">Pedidos</h1>
           <span className="text-xs bg-zinc-900 text-white px-2.5 py-1 rounded-full tabular-nums">{pedidosFiltrados.length} recientes</span>
           {pendientesCount > 0 && <span className="text-xs bg-[#FF6B00] text-white px-2.5 py-1 rounded-full tabular-nums">{pendientesCount} pendientes</span>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <PaperSizeSelector value={paper} onChange={setPaper} />
-          <Input placeholder="Mesa o ID" value={query} onChange={(e) => setQuery(e.target.value)} className="w-32 h-9" />
-          <Button onClick={() => setShowCreate(true)} className="bg-[#FF6B00] hover:bg-[#E55F00]">+ Nuevo pedido</Button>
+          <Input placeholder="Mesa o ID" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full sm:w-32 h-9" />
+          <Button onClick={() => setShowCreate(true)} className="bg-[#FF6B00] hover:bg-[#E55F00] w-full sm:w-auto">+ Nuevo pedido</Button>
         </div>
       </div>
 
-      {/* Filtros minimalistas en una línea */}
-      <div className="flex flex-wrap items-center gap-2 shrink-0 text-sm">
-        <label className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer select-none ${soloPendientes ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white hover:bg-zinc-50"}`}>
+      {/* Filtros minimalistas - scroll horizontal en mobile */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm">
+        <label className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer select-none ${soloPendientes ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white hover:bg-zinc-50"}`}>
           <input type="checkbox" checked={soloPendientes} onChange={(e) => { setSoloPendientes(e.target.checked); setFiltroEstado(e.target.checked ? "pendiente" : "todos"); setVerTodos(false); }} className="accent-[#FF6B00]" />
           Solo pendientes
         </label>
-        <div className="flex items-center gap-1 overflow-x-auto">
+        <div className="flex items-center gap-1 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none snap-x">
           {["todos","pendiente","en_preparacion","listo","entregado","pagado"].map((est) => (
-            <button key={est} onClick={() => { setFiltroEstado(est); setSoloPendientes(est==="pendiente"); setVerTodos(false); }} className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border capitalize ${filtroEstado===est ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>{est==="todos" ? "Todos" : ESTADOS_LABEL[est as EstadoPedido]}</button>
+            <button key={est} onClick={() => { setFiltroEstado(est); setSoloPendientes(est==="pendiente"); setVerTodos(false); }} className={`snap-start shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border capitalize ${filtroEstado===est ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>{est==="todos" ? "Todos" : ESTADOS_LABEL[est as EstadoPedido]}</button>
           ))}
         </div>
       </div>
 
-      {/* Lista que ocupa el alto y hace scroll interno */}
-      <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        <CardContent className="flex-1 min-h-0 overflow-auto p-2 space-y-2">
+      {/* Lista - sin altura fija, fluye natural en mobile */}
+      <Card className="flex flex-col overflow-hidden">
+        <CardContent className="p-2 space-y-2">
           {pedidosFiltrados.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center py-10 text-center">
               <p className="text-sm text-zinc-500">Sin pedidos pendientes recientes</p>
@@ -130,31 +130,31 @@ export default function PedidosPage() {
             </div>
           ) : (
             pedidosFiltrados.map((p) => (
-              <div key={p.id} className="flex flex-col md:flex-row md:items-center justify-between gap-2 border rounded-xl p-3 hover:bg-zinc-50 transition">
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="font-black text-sm">{p.id}</p>
-                    <Badge className={`${ESTADOS_COLOR[p.estado]} text-[11px]`}>{ESTADOS_LABEL[p.estado]}</Badge>
-                    <span className="text-xs bg-zinc-900 text-white px-2 py-0.5 rounded-full">Mesa {p.mesa}</span>
-                    <span className="text-xs font-bold text-[#FF6B00]">{formatCOP(p.total)}</span>
-                    {p.medioPago === "transferencia" && <span className="text-[10px] bg-blue-100 border border-blue-200 text-blue-700 px-1.5 py-0.5 rounded-full font-bold">Transferencia</span>}
-                    {p.esQr && <span className="text-[10px] bg-purple-100 border border-purple-200 text-purple-700 px-1.5 py-0.5 rounded-full font-bold">QR</span>}
-                  </div>
-                  <p className="text-xs text-zinc-600 mt-1 truncate">{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(" · ")}</p>
-                  <p className="text-[11px] text-zinc-400">{formatDate(p.createdAt)} · {p.notas || "sin notas"}</p>
+              <div key={p.id} className="flex flex-col gap-2 border rounded-xl p-3 hover:bg-zinc-50 transition">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="font-black text-sm">{p.id}</p>
+                  <Badge className={`${ESTADOS_COLOR[p.estado]} text-[11px]`}>{ESTADOS_LABEL[p.estado]}</Badge>
+                  <span className="text-xs bg-zinc-900 text-white px-2 py-0.5 rounded-full">Mesa {p.mesa}</span>
+                  <span className="text-xs font-bold text-[#FF6B00]">{formatCOP(p.total)}</span>
+                  {p.medioPago === "transferencia" && <span className="text-[10px] bg-blue-100 border border-blue-200 text-blue-700 px-1.5 py-0.5 rounded-full font-bold">Transferencia</span>}
+                  {p.esQr && <span className="text-[10px] bg-purple-100 border border-purple-200 text-purple-700 px-1.5 py-0.5 rounded-full font-bold">QR</span>}
                 </div>
-                <div className="flex items-center gap-1 shrink-0 flex-wrap">
+                <p className="text-xs text-zinc-600 line-clamp-2">{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(" · ")}</p>
+                <p className="text-[11px] text-zinc-400 truncate">{formatDate(p.createdAt)} · {p.notas || "sin notas"}</p>
+                <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-zinc-100">
                   {(["pendiente", "en_preparacion", "listo", "entregado"] as EstadoPedido[]).map((est) => {
                     const isCurrent = p.estado === est;
                     return (
-                      <button key={est} onClick={() => avanzarPedido(p.id, { estado: est })} disabled={isCurrent} className={`text-[11px] px-2.5 py-1 rounded-full border font-bold ${isCurrent ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-100"}`}>{ESTADOS_LABEL[est]}</button>
+                      <button key={est} onClick={() => avanzarPedido(p.id, { estado: est })} disabled={isCurrent} className={`text-[11px] px-2.5 py-1.5 rounded-full border font-bold min-h-[32px] ${isCurrent ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-100"}`}>{ESTADOS_LABEL[est]}</button>
                     );
                   })}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
                   {(p.estado === "en_preparacion" || p.estado === "listo" || p.estado === "entregado") && (
-                    <Button size="sm" variant="outline" className="h-7 text-xs border-amber-200 bg-amber-50 hover:bg-amber-100" onClick={() => { setDevolverPedido(p); setDevolverObs(""); setDevolverSel(new Set(p.items.map((i)=>i.productoId))); }}>Devolver</Button>
+                    <Button size="sm" variant="outline" className="h-8 text-xs border-amber-200 bg-amber-50 hover:bg-amber-100 flex-1 sm:flex-none" onClick={() => { setDevolverPedido(p); setDevolverObs(""); setDevolverSel(new Set(p.items.map((i)=>i.productoId))); }}>Devolver</Button>
                   )}
-                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handlePrintCocina(p.id)}>Imprimir cocina</Button>
-                  <Button size="sm" variant="ghost" className="h-7 text-xs text-red-600" onClick={() => setConfirmPedido(p.id)}>Eliminar</Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs flex-1 sm:flex-none" onClick={() => handlePrintCocina(p.id)}>Imprimir cocina</Button>
+                  <Button size="sm" variant="ghost" className="h-8 text-xs text-red-600 flex-1 sm:flex-none" onClick={() => setConfirmPedido(p.id)}>Eliminar</Button>
                 </div>
               </div>
             ))

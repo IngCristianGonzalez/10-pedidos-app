@@ -16,6 +16,12 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+};
+
 export const metadata: Metadata = {
   title: "Gigi Papas | Comidas Rápidas",
   description: "Gigi Papas Comidas Rápidas Pedidos por mesa con QR",
