@@ -9,9 +9,12 @@ import { Input, Textarea, Label, Select } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { DetallePedido, EstadoPedido, ESTADOS_COLOR, ESTADOS_LABEL } from "@/types";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
+import { TicketCocinaPrint } from "@/components/print/ticket-cocina";
+import { printElement, usePaperSize } from "@/lib/print";
+import { PaperSizeSelector } from "@/components/print/paper-selector";
 
 export default function PedidosPage() {
-  const { productos, pedidos, mesas, crearPedido, avanzarPedido, deletePedido } = useStore();
+  const { productos, pedidos, mesas, crearPedido, avanzarPedido, deletePedido, ticketsCocina, updateTicketCocina } = useStore();
   const { user } = useAuth();
   const [mesa, setMesa] = useState("1");
   const [notas, setNotas] = useState("");
@@ -24,6 +27,7 @@ export default function PedidosPage() {
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [verTodos, setVerTodos] = useState(false);
+  const [paper, setPaper] = usePaperSize();
   const [catMenu, setCatMenu] = useState<string>("todas");
 
   const categorias = useMemo(() => Array.from(new Set(productos.map((p) => p.categoria))), [productos]);
@@ -58,6 +62,14 @@ export default function PedidosPage() {
     setShowCreate(false);
   };
 
+  const handlePrintCocina = (pedidoId: string) => {
+    const pedido = pedidos.find((x) => x.id === pedidoId);
+    const ticket = ticketsCocina.find((tk) => tk.pedidoId === pedidoId) || (pedido?.ticketCocinaId ? ticketsCocina.find((tk) => tk.id === pedido.ticketCocinaId) : undefined) || ticketsCocina.find((tk) => tk.id === pedidoId);
+    if (!ticket) { setAlertMsg("Aún no hay ticket de cocina para este pedido. Se genera al crear el pedido."); return; }
+    printElement(`print-cocina-${ticket.id}`, paper);
+    updateTicketCocina(ticket.id, { impresoEn: new Date().toISOString(), reimpresiones: ticket.impresoEn ? ticket.reimpresiones + 1 : 0 });
+  };
+
   const pedidosFiltrados = useMemo(() => {
     let list = pedidos.filter((p) => {
       if (soloPendientes && p.estado !== "pendiente") return false;
@@ -82,6 +94,7 @@ export default function PedidosPage() {
           {pendientesCount > 0 && <span className="text-xs bg-[#FF6B00] text-white px-2.5 py-1 rounded-full tabular-nums">{pendientesCount} pendientes</span>}
         </div>
         <div className="flex items-center gap-2">
+          <PaperSizeSelector value={paper} onChange={setPaper} />
           <Input placeholder="Mesa o ID" value={query} onChange={(e) => setQuery(e.target.value)} className="w-32 h-9" />
           <Button onClick={() => setShowCreate(true)} className="bg-[#FF6B00] hover:bg-[#E55F00]">+ Nuevo pedido</Button>
         </div>
@@ -127,6 +140,7 @@ export default function PedidosPage() {
                   {(["pendiente", "en_preparacion", "listo"] as EstadoPedido[]).map((est) => (
                     <button key={est} onClick={() => avanzarPedido(p.id, { estado: est })} className={`text-[11px] px-2.5 py-1 rounded-full border font-bold ${p.estado === est ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white hover:bg-zinc-100"}`}>{ESTADOS_LABEL[est]}</button>
                   ))}
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handlePrintCocina(p.id)}>Imprimir cocina</Button>
                   <Button size="sm" variant="ghost" className="h-7 text-xs text-red-600" onClick={() => setConfirmPedido(p.id)}>Eliminar</Button>
                 </div>
               </div>
@@ -223,6 +237,14 @@ export default function PedidosPage() {
           </div>
         </div>
       )}
+
+      <div className="hidden">
+        {ticketsCocina.map((tk) => (
+          <div key={tk.id} id={`print-cocina-${tk.id}`}>
+            <TicketCocinaPrint ticket={tk} paper={paper} />
+          </div>
+        ))}
+      </div>
 
       <ConfirmModal open={!!confirmPedido} onClose={() => setConfirmPedido(null)} onConfirm={() => { if (confirmPedido) deletePedido(confirmPedido); }} title="¿Eliminar pedido?" description="Esta acción eliminará el pedido y no se puede deshacer." />
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title="Faltan datos" description={alertMsg ?? ""} />

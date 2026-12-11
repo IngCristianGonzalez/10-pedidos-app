@@ -88,7 +88,19 @@ export default function MesasPage() {
   useEffect(() => { setEditCap(null); setEditCapError(""); }, [mesaSelId]);
 
   const handleToggle = (m: Mesa) => {
+    if (m.pedidoActivoIds.length > 0 && m.estado === "ocupada") {
+      // No se puede liberar manualmente una mesa con pedidos activos: debe cobrarse/cancelarse desde Pedidos/Caja
+      setAlertTitle("Mesa ocupada");
+      setAlertMsg(`Mesa ${m.numero} tiene ${m.pedidoActivoIds.length} pedido(s) activo(s). Cobra o cancela el pedido para liberarla.`);
+      return;
+    }
     const next = m.estado === "disponible" ? "ocupada" : m.estado === "ocupada" ? "reservada" : "disponible";
+    // Evita pasar a disponible si aún tiene activos (reconciliación lo corregirá)
+    if (next === "disponible" && m.pedidoActivoIds.length > 0) {
+      setAlertTitle("Mesa con pedidos");
+      setAlertMsg(`No puedes poner disponible la mesa ${m.numero} con pedidos activos.`);
+      return;
+    }
     updateMesa(m.id, { estado: next });
   };
 

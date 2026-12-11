@@ -95,14 +95,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (ticketsRes.error) console.error("[Supabase] tickets_cocina:", ticketsRes.error.message);
           if (facturasRes.error) console.error("[Supabase] facturas:", facturasRes.error.message);
 
-          if (mesasRes.data && mesasRes.data.length > 0) setMesas(mesasRes.data.map((r: unknown) => mapMesa(r as Parameters<typeof mapMesa>[0])));
-          // si mesas vacías en DB dejamos MESAS_MOCK (ya está)
+          let mesasLoaded = mesasRes.data && mesasRes.data.length > 0 ? mesasRes.data.map((r: unknown) => mapMesa(r as Parameters<typeof mapMesa>[0])) : null;
+          const pedidosLoaded = pedidosRes.data ? pedidosRes.data.map((r: unknown) => mapPedido(r as Parameters<typeof mapPedido>[0])) : null;
 
+          if (mesasLoaded && pedidosLoaded) {
+            // Reconcilia estado de cada mesa con sus pedidos reales: si tiene pedidos activos (no pagado/cancelado) debe estar ocupada
+            const activosPorMesa = new Map<string, string[]>();
+            for (const p of pedidosLoaded) {
+              if (["pagado", "cancelado"].includes(p.estado)) continue;
+              // agrupar por mesa.numero y mesaId
+              for (const m of mesasLoaded) {
+                if (m.numero === p.mesa || m.id === p.mesaId) {
+                  if (!activosPorMesa.has(m.id)) activosPorMesa.set(m.id, []);
+                  activosPorMesa.get(m.id)!.push(p.id);
+                }
+              }
+            }
+            let corregidas = 0;
+            mesasLoaded = mesasLoaded.map((m) => {
+              const activosReales = activosPorMesa.get(m.id) || [];
+              const tieneActivos = activosReales.length > 0;
+              // Solo corrige disponible/ocupada; respeta reservada manual
+              let estadoCorregido = m.estado;
+              if (m.estado !== "reservada") {
+                estadoCorregido = tieneActivos ? "ocupada" : "disponible";
+              }
+              const idsCorregidos = m.estado === "reservada" ? m.pedidoActivoIds : activosReales;
+              const cambiaEstado = estadoCorregido !== m.estado;
+              const cambiaIds = JSON.stringify(idsCorregidos.slice().sort()) !== JSON.stringify(m.pedidoActivoIds.slice().sort());
+              if (cambiaEstado || cambiaIds) {
+                corregidas++;
+                // persiste corrección en Supabase (fire-and-forget)
+                const patch: Record<string, unknown> = {};
+                if (cambiaEstado) patch.estado = estadoCorregido;
+                if (cambiaIds) patch.pedido_activo_ids = idsCorregidos;
+                void fetch("/api/mesas", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, patch }) }).catch(()=>{});
+                return { ...m, estado: estadoCorregido as Mesa["estado"], pedidoActivoIds: idsCorregidos, updatedAt: new Date().toISOString() };
+              }
+              return m;
+            });
+            if (corregidas > 0) console.warn(`[Mesas] reconciliadas ${corregidas} mesas con pedidos activos`);
+          }
+
+          if (mesasLoaded) setMesas(mesasLoaded);
+          if (pedidosLoaded) setPedidos(pedidosLoaded);
           if (productosRes.data) {
             if (productosRes.data.length > 0) setProductos(productosRes.data.map((r: unknown) => mapProducto(r as Parameters<typeof mapProducto>[0])));
-            // Si productos está vacío en DB, el seed vive en supabase.sql (la key anónima es solo-lectura).
           }
-          if (pedidosRes.data) setPedidos(pedidosRes.data.map((r: unknown) => mapPedido(r as Parameters<typeof mapPedido>[0])));
           if (ticketsRes.data) setTicketsCocina(ticketsRes.data.map((r: unknown) => mapTicket(r as Parameters<typeof mapTicket>[0])));
           if (facturasRes.data) setFacturas(facturasRes.data.map((r: unknown) => mapFactura(r as Parameters<typeof mapFactura>[0])));
         } catch (e) {
