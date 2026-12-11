@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea, Label, Select } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { DetallePedido, EstadoPedido, ESTADOS_COLOR, ESTADOS_LABEL } from "@/types";
+import { DetallePedido, EstadoPedido, ESTADOS_COLOR, ESTADOS_LABEL, Pedido } from "@/types";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 import { TicketCocinaPrint } from "@/components/print/ticket-cocina";
 import { printElement, usePaperSize } from "@/lib/print";
@@ -28,6 +28,9 @@ export default function PedidosPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [verTodos, setVerTodos] = useState(false);
   const [paper, setPaper] = usePaperSize();
+  const [devolverPedido, setDevolverPedido] = useState<Pedido | null>(null);
+  const [devolverObs, setDevolverObs] = useState("");
+  const [devolverSel, setDevolverSel] = useState<Set<string>>(new Set());
   const [catMenu, setCatMenu] = useState<string>("todas");
 
   const categorias = useMemo(() => Array.from(new Set(productos.map((p) => p.categoria))), [productos]);
@@ -137,9 +140,15 @@ export default function PedidosPage() {
                   <p className="text-[11px] text-zinc-400">{formatDate(p.createdAt)} · {p.notas || "sin notas"}</p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0 flex-wrap">
-                  {(["pendiente", "en_preparacion", "listo"] as EstadoPedido[]).map((est) => (
-                    <button key={est} onClick={() => avanzarPedido(p.id, { estado: est })} className={`text-[11px] px-2.5 py-1 rounded-full border font-bold ${p.estado === est ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white hover:bg-zinc-100"}`}>{ESTADOS_LABEL[est]}</button>
-                  ))}
+                  {(["pendiente", "en_preparacion", "listo", "entregado"] as EstadoPedido[]).map((est) => {
+                    const isCurrent = p.estado === est;
+                    return (
+                      <button key={est} onClick={() => avanzarPedido(p.id, { estado: est })} disabled={isCurrent} className={`text-[11px] px-2.5 py-1 rounded-full border font-bold ${isCurrent ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-100"}`}>{ESTADOS_LABEL[est]}</button>
+                    );
+                  })}
+                  {(p.estado === "en_preparacion" || p.estado === "listo" || p.estado === "entregado") && (
+                    <Button size="sm" variant="outline" className="h-7 text-xs border-amber-200 bg-amber-50 hover:bg-amber-100" onClick={() => { setDevolverPedido(p); setDevolverObs(""); setDevolverSel(new Set(p.items.map((i)=>i.productoId))); }}>Devolver</Button>
+                  )}
                   <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handlePrintCocina(p.id)}>Imprimir cocina</Button>
                   <Button size="sm" variant="ghost" className="h-7 text-xs text-red-600" onClick={() => setConfirmPedido(p.id)}>Eliminar</Button>
                 </div>
@@ -245,6 +254,63 @@ export default function PedidosPage() {
           </div>
         ))}
       </div>
+
+      {devolverPedido && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setDevolverPedido(null)} aria-hidden />
+          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border flex flex-col max-h-[85vh] overflow-hidden">
+            <div className="p-4 border-b shrink-0">
+              <p className="font-black text-lg leading-none">Devolver pedido {devolverPedido.id}</p>
+              <p className="text-xs text-zinc-500">Mesa {devolverPedido.mesa} · {ESTADOS_LABEL[devolverPedido.estado]} → elige cómo devolver</p>
+            </div>
+            <div className="flex-1 overflow-auto p-4 space-y-4">
+              <div>
+                <p className="text-xs font-bold mb-2">Productos del pedido</p>
+                <div className="space-y-1.5">
+                  {devolverPedido.items.map((it) => {
+                    const checked = devolverSel.has(it.productoId);
+                    return (
+                      <label key={it.productoId} className={`flex items-center justify-between gap-2 border rounded-xl px-3 py-2 cursor-pointer ${checked ? "bg-white border-black/10" : "bg-zinc-50 border-dashed opacity-60"}`}>
+                        <div className="flex items-center gap-2">
+                          <input type="checkbox" checked={checked} onChange={(e)=>{ const n=new Set(devolverSel); if(e.target.checked) n.add(it.productoId); else n.delete(it.productoId); setDevolverSel(n); }} className="accent-[#FF6B00]" />
+                          <span className="text-sm font-medium">{it.cantidad}× {it.nombre}</span>
+                        </div>
+                        <span className="text-xs font-bold">{formatCOP(it.subtotal)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-zinc-500 mt-2">Desmarca los productos que NO se devuelven. Si dejas todos marcados, se devuelve con todos los productos que están.</p>
+              </div>
+              <div>
+                <Label>Observaciones (opcional)</Label>
+                <Textarea value={devolverObs} onChange={(e)=>setDevolverObs(e.target.value)} placeholder="Ej: Sin cebolla, llegó frío, cliente se fue..." rows={3} />
+                <p className="text-[11px] text-zinc-500 mt-1">Se agregará a las notas del pedido.</p>
+              </div>
+            </div>
+            <div className="p-4 border-t flex gap-2 shrink-0">
+              <Button variant="outline" className="flex-1" onClick={() => setDevolverPedido(null)}>Cancelar</Button>
+              <Button
+                className="flex-1 bg-amber-500 hover:bg-amber-600 text-white"
+                onClick={async ()=>{
+                  if (devolverSel.size===0) { setAlertMsg("Selecciona al menos un producto para devolver"); return; }
+                  const prodNombres = devolverPedido.items.filter((i)=>devolverSel.has(i.productoId)).map((i)=>`${i.cantidad}× ${i.nombre}`).join(", ");
+                  const baseObs = devolverObs.trim();
+                  const nota = ` [Devolución: ${prodNombres}${baseObs ? ` | Obs: ${baseObs}` : ""}]`;
+                  // destino según estado actual
+                  let target: EstadoPedido = "pendiente";
+                  if (devolverPedido.estado === "listo") target = "en_preparacion";
+                  else if (devolverPedido.estado === "entregado") target = "en_preparacion";
+                  else if (devolverPedido.estado === "en_preparacion") target = "pendiente";
+                  const r = await avanzarPedido(devolverPedido.id, { estado: target, notaRef: nota });
+                  if (!r.ok) { setAlertMsg(r.error); return; }
+                  setDevolverPedido(null);
+                }}
+              >Devolver con {devolverSel.size===devolverPedido.items.length ? "productos actuales" : `${devolverSel.size} prod.`}{devolverObs.trim() ? " + obs." : ""}</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmModal open={!!confirmPedido} onClose={() => setConfirmPedido(null)} onConfirm={() => { if (confirmPedido) deletePedido(confirmPedido); }} title="¿Eliminar pedido?" description="Esta acción eliminará el pedido y no se puede deshacer." />
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title="Faltan datos" description={alertMsg ?? ""} />
