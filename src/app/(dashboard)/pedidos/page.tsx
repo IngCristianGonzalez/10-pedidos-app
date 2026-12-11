@@ -189,15 +189,15 @@ export default function PedidosPage() {
                 </div>
                 <div className="flex-1 overflow-auto p-2 sm:p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 content-start">
                   {productosFiltrados.map((p) => (
-                    <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-xl p-2.5 sm:p-3 hover:border-[#FF6B00] hover:bg-orange-50 transition flex flex-col sm:flex-row gap-2 sm:gap-3 w-full min-w-0 overflow-hidden">
+                    <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-xl p-3 hover:border-[#FF6B00] hover:bg-orange-50 transition flex flex-col sm:flex-row gap-3 w-full min-w-0 overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.imagen} alt={p.nombre} className="w-full h-32 sm:w-14 sm:h-14 rounded-lg object-cover shrink-0" />
+                      <img src={p.imagen} alt={p.nombre} className="w-full aspect-[16/10] sm:w-16 sm:h-16 rounded-lg object-cover shrink-0" />
                       <div className="flex-1 min-w-0 overflow-hidden flex flex-col">
-                        <p className="font-bold text-sm leading-tight break-words">{p.nombre}</p>
-                        <p className="text-xs text-zinc-500 break-words whitespace-normal leading-snug">{p.descripcion}</p>
-                        <div className="flex items-center justify-between mt-1">
-                          <p className="font-black text-[#FF6B00] text-sm">{formatCOP(p.precio)}</p>
-                          <span className="text-[#FF6B00] font-black shrink-0">+</span>
+                        <p className="font-bold text-[15px] sm:text-sm leading-tight break-words text-pretty">{p.nombre}</p>
+                        <p className="text-sm sm:text-xs text-zinc-600 break-words whitespace-normal leading-relaxed text-pretty mt-1">{p.descripcion}</p>
+                        <div className="flex items-center justify-between mt-2">
+                          <p className="font-black text-[#FF6B00] text-base sm:text-sm">{formatCOP(p.precio)}</p>
+                          <span className="h-8 w-8 grid place-items-center rounded-full bg-[#FF6B00] text-white font-black shrink-0">+</span>
                         </div>
                       </div>
                     </button>

@@ -333,20 +333,20 @@ export default function MesaPublicPage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {items.map((p) => (
-                    <div key={p.id} className="group flex flex-col sm:flex-row min-w-0 gap-3 rounded-2xl border bg-white p-3 sm:p-4 hover:border-[#FF6B00]/30 transition overflow-hidden">
-                      <button onClick={() => isOpen && addToCart(p.id)} disabled={!isOpen} className="relative w-full h-40 sm:w-36 sm:h-36 sm:size-36 shrink-0 overflow-hidden rounded-xl border bg-zinc-50 disabled:opacity-60">
+                    <div key={p.id} className="group flex flex-col min-w-0 gap-3 rounded-2xl border bg-white p-3 sm:p-4 hover:border-[#FF6B00]/30 transition overflow-hidden sm:flex-row">
+                      <button onClick={() => isOpen && addToCart(p.id)} disabled={!isOpen} className="relative w-full aspect-[16/10] sm:w-36 sm:h-36 sm:aspect-square shrink-0 overflow-hidden rounded-xl border bg-zinc-50 disabled:opacity-60">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.imagen} alt={p.nombre} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </button>
                       <div className="flex min-w-0 flex-1 flex-col">
-                        <p className="font-semibold leading-tight break-words">{p.nombre}</p>
-                        <p className="mt-1 text-xs text-zinc-500 break-words whitespace-normal">{p.descripcion}</p>
-                        <div className="mt-auto flex flex-col gap-2 pt-3 sm:flex-row sm:justify-between sm:items-center">
-                          <span className="text-lg font-black text-[#FF6B00]">{formatCOP(p.precio)}</span>
+                        <p className="text-base sm:text-[15px] font-bold leading-tight break-words text-pretty">{p.nombre}</p>
+                        <p className="mt-1.5 text-sm sm:text-xs text-zinc-600 break-words whitespace-normal leading-relaxed text-pretty">{p.descripcion}</p>
+                        <div className="mt-auto flex flex-col gap-2.5 pt-4 sm:flex-row sm:justify-between sm:items-center">
+                          <span className="text-xl sm:text-lg font-black text-[#FF6B00]">{formatCOP(p.precio)}</span>
                           {isOpen ? (
-                            <button onClick={() => addToCart(p.id)} className="w-full sm:w-auto rounded-full bg-[#FF6B00] px-6 py-2.5 text-sm font-black text-white hover:bg-[#E55F00] min-h-[40px]">Agregar</button>
+                            <button onClick={() => addToCart(p.id)} className="w-full sm:w-auto rounded-full bg-[#FF6B00] px-6 py-3 sm:py-2.5 text-[15px] sm:text-sm font-black text-white hover:bg-[#E55F00] min-h-[44px] sm:min-h-[40px] shadow-sm">Agregar</button>
                           ) : (
-                            <span className="w-full sm:w-auto text-center rounded-full border bg-zinc-100 px-6 py-2.5 text-sm font-bold text-zinc-500 min-h-[40px] grid place-items-center">Cerrado</span>
+                            <span className="w-full sm:w-auto text-center rounded-full border bg-zinc-100 px-6 py-3 sm:py-2.5 text-[15px] sm:text-sm font-bold text-zinc-500 min-h-[44px] sm:min-h-[40px] grid place-items-center">Cerrado</span>
                           )}
                         </div>
                       </div>
