@@ -33,7 +33,7 @@ export function FacturaPrint({
           <img
             src="/images/logo-gigi.jpeg"
             alt="Gigi Papas"
-            style={{ width: "80%", height: "auto", display: "block", objectFit: "contain" }}
+            style={{ width: "80%", aspectRatio: "1 / 1", borderRadius: "50%", objectFit: "cover", display: "block", border: "2.5px solid #FF6B00" }}
           />
         </div>
         <p className="font-black tracking-tight text-[#FF6B00]" style={{ fontSize: small ? "17px" : "19px", lineHeight: 1 }}>GIGI PAPAS</p>
