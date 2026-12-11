@@ -8,7 +8,6 @@ import { FacturaPrint } from "@/components/print/factura";
 import { printElement, usePaperSize } from "@/lib/print";
 import { PaperSizeSelector } from "@/components/print/paper-selector";
 
-
 export default function ReportesPage() {
   const { pedidos, facturas } = useStore();
   const [filtro, setFiltro] = useState<"hoy" | "semana" | "mes" | "todos">("hoy");
@@ -20,10 +19,7 @@ export default function ReportesPage() {
       if (filtro === "todos") return true;
       const d = new Date(p.createdAt);
       if (filtro === "hoy") return d.toDateString() === now.toDateString();
-      if (filtro === "semana") {
-        const diff = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
-        return diff <= 7;
-      }
+      if (filtro === "semana") return (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24) <= 7;
       if (filtro === "mes") return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
       return true;
     });
@@ -36,17 +32,16 @@ export default function ReportesPage() {
   const transferencia = porMedio("transferencia");
   const ticketPromedio = pagados.length ? Math.round(ventas / pagados.length) : 0;
 
-  // top productos
   const topProductos = useMemo(() => {
     const map = new Map<string, { nombre: string; qty: number; total: number }>();
     pagados.forEach((p) => p.items.forEach((i) => {
       const cur = map.get(i.nombre) || { nombre: i.nombre, qty: 0, total: 0 };
-      cur.qty += i.cantidad;
-      cur.total += i.subtotal;
-      map.set(i.nombre, cur);
+      cur.qty += i.cantidad; cur.total += i.subtotal; map.set(i.nombre, cur);
     }));
     return Array.from(map.values()).sort((a, b) => b.qty - a.qty).slice(0, 5);
   }, [pagados]);
+
+  const maxTopQty = Math.max(1, ...topProductos.map((t) => t.qty));
 
   const facturasFiltradas = useMemo(() => {
     const now = new Date();
@@ -65,76 +60,81 @@ export default function ReportesPage() {
     const header = "ID,Mesa,Estado,Total,MedioPago,Fecha,Items\n";
     const rows = filtrados.map((p) => `${p.id},${p.mesa},${p.estado},${p.total},${p.medioPago || ""},${p.createdAt},"${p.items.map((i) => `${i.cantidad}x${i.nombre}`).join(" | ")}"`).join("\n");
     const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `gigi-reporte-${filtro}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `gigi-reporte-${filtro}-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url);
   };
   const exportCSVFacturas = () => {
     const header = "Consecutivo,Pedido,Mesa,Total,MedioPago,Fecha\n";
     const rows = facturasFiltradas.map((f) => `${f.consecutivo},${f.pedidoId},${f.numeroMesa},${f.total},${f.medioPago},${f.createdAt}`).join("\n");
     const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `gigi-facturas-${filtro}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `gigi-facturas-${filtro}-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url);
   };
 
   const [paper, setPaper] = usePaperSize();
-  const handlePrint = () => window.print();
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col md:flex-row justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Reportes</h1>
-        <div className="flex gap-2 flex-wrap">
-          {(["hoy", "semana", "mes", "todos"] as const).map((f) => (
-            <button key={f} onClick={() => setFiltro(f)} className={`px-3 py-1.5 rounded-full text-sm font-semibold border capitalize ${filtro === f ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white hover:bg-zinc-50"}`}>{f}</button>
-          ))}
+    <div className="space-y-5">
+      {/* Header: negro cocina + selector periodo */}
+      <div className="rounded-2xl bg-black text-white p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight">Reportes</h1>
+          <p className="text-xs text-white/60 tracking-wide">Ventas y cierre · {pagados.length} pedidos pagados · {facturasFiltradas.length} facturas</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex bg-white/10 rounded-full p-1">
+            {(["hoy", "semana", "mes", "todos"] as const).map((f) => (
+              <button key={f} onClick={() => setFiltro(f)} className={`px-4 py-1.5 rounded-full text-xs font-black capitalize transition ${filtro === f ? "bg-[#FF6B00] text-white shadow" : "text-white/70 hover:text-white"}`}>{f}</button>
+            ))}
+          </div>
+          <PaperSizeSelector value={paper} onChange={setPaper} />
         </div>
       </div>
 
+      {/* KPIs: 1 hero negro + 3 claros con acento */}
       <div className="grid md:grid-cols-4 gap-3">
-        <Card><CardContent className="pt-6"><p className="text-xs text-zinc-500">Ventas {filtro}</p><p className="text-xl font-semibold tabular-nums">{formatCOP(ventas)}</p><p className="text-xs text-zinc-400">{pagados.length} pedidos pagados</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-xs text-zinc-500">Efectivo</p><p className="text-xl font-semibold tabular-nums">{formatCOP(efectivo)}</p><p className="text-xs text-zinc-400">{pagados.filter((p) => p.medioPago === "efectivo").length} pagos</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-xs text-zinc-500">Transferencia</p><p className="text-xl font-semibold tabular-nums">{formatCOP(transferencia)}</p><p className="text-xs text-zinc-400">{pagados.filter((p) => p.medioPago === "transferencia").length} pagos</p></CardContent></Card>
-        <Card><CardContent className="pt-6"><p className="text-xs text-zinc-500">Facturas {filtro}</p><p className="text-xl font-semibold tabular-nums">{facturasFiltradas.length} • {formatCOP(totalFacturas)}</p><p className="text-xs text-zinc-400">Ticket promedio {formatCOP(ticketPromedio)}</p></CardContent></Card>
+        <div className="rounded-2xl bg-black text-white p-5 relative overflow-hidden">
+          <div className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-[#FF6B00]/30" aria-hidden />
+          <p className="text-[11px] tracking-[0.18em] text-white/50 font-bold">VENTAS {filtro.toUpperCase()}</p>
+          <p className="text-2xl font-black tracking-tight mt-1 tabular-nums">{formatCOP(ventas)}</p>
+          <p className="text-xs text-white/60 mt-1">{pagados.length} pedidos · ticket {formatCOP(ticketPromedio)}</p>
+          <div className="mt-3 h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div className="h-full bg-[#FF6B00]" style={{ width: `${Math.min(100, pagados.length ? 100 : 0)}%` }} />
+          </div>
+        </div>
+        <Card className="border-black/5"><CardContent className="pt-5"><div className="flex justify-between items-start"><div><p className="text-[11px] tracking-[0.14em] text-zinc-500 font-bold">EFECTIVO</p><p className="text-xl font-black tabular-nums mt-1">{formatCOP(efectivo)}</p></div><span className="h-8 w-8 rounded-xl bg-emerald-100 grid place-items-center">💵</span></div><p className="text-xs text-zinc-500 mt-2">{pagados.filter((p) => p.medioPago === "efectivo").length} pagos</p></CardContent></Card>
+        <Card className="border-black/5"><CardContent className="pt-5"><div className="flex justify-between items-start"><div><p className="text-[11px] tracking-[0.14em] text-zinc-500 font-bold">TRANSFERENCIA</p><p className="text-xl font-black tabular-nums mt-1">{formatCOP(transferencia)}</p></div><span className="h-8 w-8 rounded-xl bg-blue-100 grid place-items-center">📲</span></div><p className="text-xs text-zinc-500 mt-2">{pagados.filter((p) => p.medioPago === "transferencia").length} pagos</p></CardContent></Card>
+        <Card className="border-black/5"><CardContent className="pt-5"><div className="flex justify-between items-start"><div><p className="text-[11px] tracking-[0.14em] text-zinc-500 font-bold">FACTURAS</p><p className="text-xl font-black tabular-nums mt-1">{facturasFiltradas.length} · {formatCOP(totalFacturas)}</p></div><span className="h-8 w-8 rounded-xl bg-orange-100 grid place-items-center">🧾</span></div><p className="text-xs text-zinc-500 mt-2">Ticket promedio {formatCOP(ticketPromedio)}</p></CardContent></Card>
       </div>
 
-      <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-4">
-        <Card>
-          <CardHeader className="flex flex-row justify-between items-center">
-            <p className="font-bold">Cierre {filtro} {filtrados.length} pedidos</p>
+      <div className="grid lg:grid-cols-[1.25fr_0.75fr] gap-4 items-start">
+        <Card className="overflow-hidden border-black/10">
+          <CardHeader className="flex flex-row justify-between items-center bg-zinc-50 border-b">
+            <p className="font-black tracking-tight">Pedidos · {filtro} <span className="font-normal text-zinc-500">({filtrados.length})</span></p>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={exportCSV}>CSV</Button>
-              <Button size="sm" variant="outline" onClick={handlePrint}>PDF</Button>
+              <Button size="sm" variant="outline" onClick={exportCSV} className="h-8">CSV</Button>
+              <Button size="sm" className="h-8 bg-black hover:bg-zinc-800 text-white" onClick={() => window.print()}>Imprimir</Button>
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="max-h-[380px] overflow-auto border rounded-xl">
+          <CardContent className="p-0">
+            <div className="max-h-[420px] overflow-auto">
               <table className="w-full text-sm">
-                <thead className="bg-zinc-900 text-white sticky top-0">
-                  <tr><th className="p-2 text-left">ID/Mesa</th><th className="p-2">Estado</th><th className="p-2">Medio</th><th className="p-2 text-right">Total</th><th className="p-2">Fecha</th></tr>
+                <thead className="bg-black text-white sticky top-0 text-[11px] tracking-wide">
+                  <tr><th className="p-2.5 text-left font-bold">Pedido</th><th className="p-2.5 font-bold">Estado</th><th className="p-2.5 font-bold">Pago</th><th className="p-2.5 text-right font-bold">Total</th><th className="p-2.5 font-bold">Fecha</th></tr>
                 </thead>
                 <tbody>
                   {filtrados.map((p) => (
-                    <tr key={p.id} className="border-t hover:bg-zinc-50">
-                      <td className="p-2"><span className="font-bold">{p.id}</span> <span className="text-zinc-500">M{p.mesa}</span></td>
-                      <td className="p-2 text-center capitalize text-xs">{p.estado}</td>
-                      <td className="p-2 text-center text-xs capitalize">{p.medioPago || "-"}</td>
-                      <td className="p-2 text-right font-semibold">{formatCOP(p.total)}</td>
-                      <td className="p-2 text-xs">{formatDate(p.createdAt)}</td>
+                    <tr key={p.id} className="border-t hover:bg-orange-50/50 even:bg-zinc-50/50">
+                      <td className="p-2.5"><span className="font-black">{p.id}</span> <span className="text-zinc-500 text-xs">· M{p.mesa}</span></td>
+                      <td className="p-2.5 text-center"><span className="capitalize text-xs font-bold px-2 py-1 rounded-full bg-zinc-900 text-white">{p.estado}</span></td>
+                      <td className="p-2.5 text-center text-xs capitalize font-medium">{p.medioPago || "—"}</td>
+                      <td className="p-2.5 text-right font-black tabular-nums">{formatCOP(p.total)}</td>
+                      <td className="p-2.5 text-xs text-zinc-600">{formatDate(p.createdAt)}</td>
                     </tr>
                   ))}
-                  {filtrados.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-zinc-400">Sin datos para {filtro}</td></tr>}
+                  {filtrados.length === 0 && <tr><td colSpan={5} className="p-10 text-center text-zinc-400">Sin datos para <b>{filtro}</b> — cambia el filtro o registra ventas.</td></tr>}
                 </tbody>
                 {filtrados.length > 0 && (
-                  <tfoot className="bg-zinc-50 font-bold">
-                    <tr><td colSpan={3} className="p-2 text-right">Total pagado</td><td className="p-2 text-right">{formatCOP(ventas)}</td><td></td></tr>
+                  <tfoot className="bg-black text-white font-black sticky bottom-0">
+                    <tr><td colSpan={3} className="p-2.5 text-right text-xs tracking-wide">TOTAL PAGADO</td><td className="p-2.5 text-right tabular-nums">{formatCOP(ventas)}</td><td></td></tr>
                   </tfoot>
                 )}
               </table>
@@ -143,49 +143,51 @@ export default function ReportesPage() {
         </Card>
 
         <div className="space-y-4">
-          <Card>
-            <CardHeader><p className="font-bold">Top productos (pagados)</p></CardHeader>
-            <CardContent className="space-y-2">
-              {topProductos.length === 0 && <p className="text-sm text-zinc-400">Sin ventas aún</p>}
-              {topProductos.map((t, i) => (
-                <div key={t.nombre} className="flex justify-between items-center bg-zinc-50 rounded-lg p-2">
-                  <div className="flex gap-2 items-center"><span className="w-6 h-6 rounded-full bg-[#FF6B00] text-white flex items-center justify-center text-xs font-black">{i + 1}</span><span className="font-medium text-sm">{t.nombre}</span></div>
-                  <div className="text-right"><p className="font-bold text-sm">{t.qty} uds</p><p className="text-xs text-zinc-500">{formatCOP(t.total)}</p></div>
+          <Card className="border-black/10">
+            <CardHeader className="pb-2"><p className="font-black tracking-tight">Top productos <span className="text-zinc-500 font-normal">· pagados</span></p></CardHeader>
+            <CardContent className="space-y-3">
+              {topProductos.length === 0 ? <p className="text-sm text-zinc-400">Aún sin ventas en este periodo.</p> : topProductos.map((t, i) => (
+                <div key={t.nombre} className="space-y-1">
+                  <div className="flex justify-between items-center">
+                    <div className="flex gap-2 items-center min-w-0"><span className="h-6 w-6 rounded-full bg-black text-white grid place-items-center text-xs font-black shrink-0">{i + 1}</span><span className="font-bold text-sm truncate">{t.nombre}</span></div>
+                    <span className="text-xs font-black tabular-nums">{t.qty} uds</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-zinc-100 overflow-hidden">
+                    <div className="h-full bg-[#FF6B00]" style={{ width: `${(t.qty / maxTopQty) * 100}%` }} />
+                  </div>
+                  <div className="flex justify-between text-xs text-zinc-500"><span>{formatCOP(t.total)}</span><span>{Math.round((t.qty / Math.max(1, pagados.reduce((a,p)=>a+p.items.reduce((s,i)=>s+i.cantidad,0),0))) * 100)}% del volumen</span></div>
                 </div>
               ))}
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader><p className="font-semibold tracking-tight">Facturas {filtro} {facturasFiltradas.length}</p><div className="flex gap-1"><Button size="sm" variant="outline" onClick={exportCSVFacturas}>CSV Facturas</Button><PaperSizeSelector value={paper} onChange={setPaper} /></div></CardHeader>
-            <CardContent className="space-y-2 max-h-[320px] overflow-auto">
-              {facturasFiltradas.length === 0 && <p className="text-sm text-zinc-400 text-center py-4">Sin facturas cobra en caja para generar</p>}
+          <Card className="border-black/10">
+            <CardHeader className="flex flex-row justify-between items-center pb-2"><p className="font-black tracking-tight">Facturas <span className="font-normal text-zinc-500">({facturasFiltradas.length})</span></p><Button size="sm" variant="outline" className="h-7 text-xs" onClick={exportCSVFacturas}>CSV</Button></CardHeader>
+            <CardContent className="space-y-2 max-h-[280px] overflow-auto pr-1">
+              {facturasFiltradas.length === 0 && <p className="text-sm text-zinc-400 text-center py-6">Cobra en Caja para generar facturas.</p>}
               {facturasFiltradas.map((f) => (
-                <div key={f.id} className="flex justify-between items-center bg-zinc-50 rounded-xl p-2.5 border">
-                  <div>
-                    <p className="font-medium text-sm tracking-tight">{f.consecutivo} Mesa {f.numeroMesa} • {f.pedidoId}</p>
-                    <p className="text-xs text-zinc-500">{formatDate(f.createdAt)} {f.medioPago} {formatCOP(f.total)}</p>
+                <div key={f.id} className="flex justify-between items-center border rounded-xl p-3 hover:bg-zinc-50">
+                  <div className="min-w-0">
+                    <p className="font-black text-sm tracking-tight truncate">{f.consecutivo} <span className="font-normal text-zinc-500">· M{f.numeroMesa} · {f.pedidoId}</span></p>
+                    <p className="text-xs text-zinc-500">{formatDate(f.createdAt)} · <span className="capitalize">{f.medioPago}</span> · {formatCOP(f.total)}</p>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => { setFacturaSel(f.id); setTimeout(() => printElement("print-factura", paper), 150); }}>Reimprimir {paper}</Button>
+                  <Button size="sm" variant="outline" className="h-7 text-xs shrink-0" onClick={() => { setFacturaSel(f.id); setTimeout(() => printElement("print-factura", paper), 150); }}>Reimprimir</Button>
                 </div>
               ))}
               {facturaSel && facturas.find((f) => f.id === facturaSel) && <div className="hidden print:block"><FacturaPrint factura={facturas.find((f) => f.id === facturaSel)!} paper={paper} /></div>}
             </CardContent>
           </Card>
 
-          <Card className="border-[#FF6B00]/30 bg-orange-50">
-            <CardContent className="pt-4">
-              <p className="font-semibold text-sm tracking-tight">Resumen cierre</p>
-              <div className="text-sm mt-2 space-y-1">
-                <div className="flex justify-between"><span>Ventas brutas</span><span className="font-semibold tabular-nums">{formatCOP(ventas)}</span></div>
-                <div className="flex justify-between"><span>Efectivo</span><span className="tabular-nums">{formatCOP(efectivo)}</span></div>
-                <div className="flex justify-between"><span>Transferencia</span><span className="tabular-nums">{formatCOP(transferencia)}</span></div>
-                <div className="border-t pt-2 flex justify-between font-semibold text-base"><span>Neto caja</span><span className="tabular-nums">{formatCOP(ventas)}</span></div>
-                <div className="flex justify-between text-xs text-zinc-500"><span>Facturas</span><span>{facturasFiltradas.length} {formatCOP(totalFacturas)}</span></div>
-              </div>
-              <p className="text-xs text-zinc-500 mt-2">Cierre por periodo exporte CSV disponible.</p>
-            </CardContent>
-          </Card>
+          <div className="rounded-2xl bg-[#FF6B00] text-white p-5">
+            <p className="text-[11px] tracking-[0.18em] font-black text-white/80">CIERRE {filtro.toUpperCase()}</p>
+            <div className="mt-3 space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-white/80">Ventas brutas</span><span className="font-black tabular-nums">{formatCOP(ventas)}</span></div>
+              <div className="flex justify-between"><span className="text-white/80">Efectivo</span><span className="font-bold tabular-nums">{formatCOP(efectivo)}</span></div>
+              <div className="flex justify-between"><span className="text-white/80">Transferencia</span><span className="font-bold tabular-nums">{formatCOP(transferencia)}</span></div>
+              <div className="border-t border-white/20 pt-3 flex justify-between text-base"><span className="font-black">Neto caja</span><span className="font-black tabular-nums text-lg">{formatCOP(ventas)}</span></div>
+              <div className="flex justify-between text-xs text-white/70"><span>Facturas</span><span>{facturasFiltradas.length} · {formatCOP(totalFacturas)}</span></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
