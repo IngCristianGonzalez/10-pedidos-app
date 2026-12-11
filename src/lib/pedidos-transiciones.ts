@@ -1,10 +1,10 @@
 import type { EstadoPedido } from "@/types";
 
-// Transiciones válidas de estado. Todo cambio pasa por el servidor.
+// Transiciones válidas. Caja puede cobrar (pagado) desde cualquier estado activo.
 const TRANSICIONES: Record<EstadoPedido, EstadoPedido[]> = {
-  pendiente: ["en_preparacion", "cancelado"],
-  en_preparacion: ["listo", "pendiente", "cancelado"],
-  listo: ["entregado", "en_preparacion"],
+  pendiente: ["en_preparacion", "cancelado", "pagado"],
+  en_preparacion: ["listo", "pendiente", "cancelado", "pagado"],
+  listo: ["entregado", "en_preparacion", "pagado"],
   entregado: ["pagado"],
   pagado: [],
   cancelado: [],

@@ -210,7 +210,7 @@ export default function CajaPage() {
                     {medio === "efectivo" && (
                       <div>
                         <Label>Efectivo recibido</Label>
-                        <Input type="number" value={efectivoRecibido} onChange={(e) => setEfectivoRecibido(Number(e.target.value))} placeholder="50000" />
+                        <Input type="number" value={efectivoRecibido === 0 ? "" : efectivoRecibido} onChange={(e) => setEfectivoRecibido(e.target.value === "" ? 0 : Number(e.target.value))} placeholder="50000" autoFocus />
                         <div className="mt-2 bg-black text-white rounded-lg p-3 flex justify-between">
                           <span>Cambio</span><span className="font-black text-[#FF6B00]">{formatCOP(cambio)}</span>
                         </div>
