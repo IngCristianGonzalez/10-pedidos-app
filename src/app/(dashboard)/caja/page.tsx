@@ -290,7 +290,6 @@ export default function CajaPage() {
               <img src="/images/logo-gigi.jpeg" alt="Gigi Papas" style={{ width: paper === "58mm" ? "12mm" : "16mm", height: paper === "58mm" ? "12mm" : "16mm", objectFit: "cover" }} className="rounded-full border-2 border-[#FF6B00]" />
             </div>
             <p className="font-bold text-lg tracking-tight text-[#FF6B00]">GIGI PAPAS</p>
-            <p className="text-[9px]">NIT 900.000.000 Dir por definir Tel 300 000 0000</p>
             <p className="text-xs tracking-widest">COMIDAS RAPIDAS</p>
             <p className="text-xs">Pedido: {selected.id} • Mesa {selected.mesa}</p>
             <p className="text-xs text-zinc-400">{formatDate(selected.createdAt)}</p>

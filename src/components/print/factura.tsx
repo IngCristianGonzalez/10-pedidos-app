@@ -39,7 +39,6 @@ export function FacturaPrint({
         </div>
         <p className="font-black tracking-tight text-[#FF6B00]" style={{ fontSize: small ? "17px" : "19px", lineHeight: 1 }}>GIGI PAPAS</p>
         <p className="font-bold tracking-[0.18em]" style={{ fontSize: "10.5px", marginTop: "2px" }}>COMIDAS RAPIDAS</p>
-        <p className="font-medium text-black" style={{ fontSize: "9.5px", marginTop: "4px" }}>NIT 900.000.000 · Dir por definir · Tel 300 000 0000</p>
         <p className="font-black break-all" style={{ fontSize: small ? "12px" : "13px", marginTop: "8px", letterSpacing: "0.04em" }}>FACTURA {factura.consecutivo}</p>
         <p className="font-medium break-all" style={{ fontSize: "10px", marginTop: "2px" }}>{formatDate(factura.createdAt)} · Mesa {factura.numeroMesa} · {factura.pedidoId}</p>
       </div>
