@@ -154,7 +154,7 @@ export default function MesaPublicPage() {
   const productosFiltrados = catActiva === "todas" ? disponibles : disponibles.filter((p) => p.categoria === catActiva);
 
   return (
-    <div className="min-h-screen bg-[#fbfbfd]">
+    <div className="min-h-screen bg-[#fbfbfd] overflow-x-hidden">
       <HorarioBanner />
       <header className="sticky top-0 z-20 material border-b border-black/[0.06] px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -313,9 +313,9 @@ export default function MesaPublicPage() {
       )}
 
       <div id="menu" className="scroll-mt-28" />
-      <main className="max-w-6xl mx-auto p-4 grid lg:grid-cols-[1.4fr_0.9fr] gap-6">
-        <div className="space-y-6">
-          <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none">
+      <main className="max-w-6xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-[1.4fr_0.9fr] gap-6 w-full min-w-0 overflow-hidden">
+        <div className="space-y-6 min-w-0 w-full max-w-full overflow-hidden">
+          <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none w-full max-w-full min-w-0">
             <button onClick={() => setCatActiva("todas")} className={`whitespace-nowrap px-4 py-2 rounded-full text-sm font-bold border ${catActiva === "todas" ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>Todas</button>
             {categorias.map((cat) => (
               <button key={cat} onClick={() => setCatActiva(cat)} className={`whitespace-nowrap px-4 py-2 rounded-full text-sm font-bold border capitalize ${catActiva === cat ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>{cat}</button>
@@ -331,7 +331,7 @@ export default function MesaPublicPage() {
                   <h2 className="text-lg font-black capitalize tracking-tight">{cat}</h2>
                   <span className="text-xs bg-zinc-100 px-2 py-0.5 rounded-full">{items.length} opciones</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0">
                   {items.map((p) => (
                     <div key={p.id} className="group flex flex-col min-w-0 gap-3 rounded-2xl border bg-white p-3 sm:p-4 hover:border-[#FF6B00]/30 transition overflow-hidden sm:flex-row">
                       <button onClick={() => isOpen && addToCart(p.id)} disabled={!isOpen} className="relative w-full aspect-[16/10] sm:w-36 sm:h-36 sm:aspect-square shrink-0 overflow-hidden rounded-xl border bg-zinc-50 disabled:opacity-60">
