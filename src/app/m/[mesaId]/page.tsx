@@ -315,10 +315,10 @@ export default function MesaPublicPage() {
       <div id="menu" className="scroll-mt-28" />
       <main className="max-w-6xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-[1.4fr_0.9fr] gap-6 w-full min-w-0 overflow-hidden">
         <div className="space-y-6 min-w-0 w-full max-w-full overflow-hidden">
-          <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none w-full max-w-full min-w-0">
-            <button onClick={() => setCatActiva("todas")} className={`whitespace-nowrap px-4 py-2 rounded-full text-sm font-bold border ${catActiva === "todas" ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>Todas</button>
+          <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none w-full max-w-full min-w-0 snap-x snap-mandatory scroll-smooth touch-pan-x" style={{ WebkitOverflowScrolling: "touch" }}>
+            <button onClick={() => setCatActiva("todas")} className={`whitespace-nowrap shrink-0 snap-start px-4 py-2 rounded-full text-sm font-bold border ${catActiva === "todas" ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>Todas</button>
             {categorias.map((cat) => (
-              <button key={cat} onClick={() => setCatActiva(cat)} className={`whitespace-nowrap px-4 py-2 rounded-full text-sm font-bold border capitalize ${catActiva === cat ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>{cat}</button>
+              <button key={cat} onClick={() => setCatActiva(cat)} className={`whitespace-nowrap shrink-0 snap-start px-4 py-2 rounded-full text-sm font-bold border capitalize ${catActiva === cat ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>{cat}</button>
             ))}
           </div>
 
