@@ -17,7 +17,7 @@ export const TRANSFERENCIA_DEFAULT: DatosTransferencia = {
   bancolombia: "Ahorros 123-456789-00",
   mensaje: "Escanea el QR o transfiere al Nequi, envía el comprobante por WhatsApp y pulsa “Ya pagué”. Tu pedido pasa directo a preparación.",
   qrImage: "",
-  whatsapp: "",
+  whatsapp: "3234398378",
 };
 
 const KEY = "gigi_transferencia_datos";
