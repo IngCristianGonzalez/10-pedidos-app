@@ -12,11 +12,17 @@ import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 import { TicketCocinaPrint } from "@/components/print/ticket-cocina";
 import { printElement, usePaperSize } from "@/lib/print";
 import { PaperSizeSelector } from "@/components/print/paper-selector";
+import { normalizarWhatsApp } from "@/lib/whatsapp";
 
 export default function PedidosPage() {
   const { productos, pedidos, mesas, crearPedido, avanzarPedido, deletePedido, ticketsCocina, updateTicketCocina } = useStore();
   const { user } = useAuth();
   const [mesa, setMesa] = useState("1");
+  const [tipoPedido, setTipoPedido] = useState<"mesa" | "whatsapp">("mesa");
+  const [nombreLlevar, setNombreLlevar] = useState("");
+  const [telLlevar, setTelLlevar] = useState("");
+  const [dirLlevar, setDirLlevar] = useState("");
+  const [ultimoWa, setUltimoWa] = useState<string | null>(null);
   const [notas, setNotas] = useState("");
   const [carrito, setCarrito] = useState<DetallePedido[]>([]);
   // UX: pendientes y recientes por defecto para todos
@@ -56,13 +62,40 @@ export default function PedidosPage() {
   };
 
   const handleCrear = async () => {
-    if (!mesa || carrito.length === 0) { setAlertMsg("Selecciona una mesa y al menos 1 producto"); return; }
-    const r = await crearPedido({ mesa, items: carrito, notas, creadoPor: user?.id || "u2", esQr: false });
+    if (carrito.length === 0) { setAlertMsg("Agrega al menos 1 producto"); return; }
+    setUltimoWa(null);
+    if (tipoPedido === "mesa") {
+      if (!mesa) { setAlertMsg("Selecciona una mesa"); return; }
+      const r = await crearPedido({ mesa, items: carrito, notas, creadoPor: user?.id || "u2", esQr: false });
+      if (!r.ok) { setAlertMsg(r.error); return; }
+      setCarrito([]);
+      setMesa("1");
+      setNotas("");
+      setShowCreate(false);
+      return;
+    }
+    // Para llevar / WhatsApp: se guarda en cocina como LLEVAR con datos del cliente
+    if (!nombreLlevar.trim()) { setAlertMsg("Escribe el nombre del cliente para el pedido por WhatsApp"); return; }
+    if (!telLlevar.trim()) { setAlertMsg("Escribe el teléfono del cliente para avisarle por WhatsApp"); return; }
+    const notaLlevar = `PARA LLEVAR · ${nombreLlevar.trim()} · Tel ${telLlevar.trim()}${dirLlevar.trim() ? ` · Dir ${dirLlevar.trim()}` : ""}${notas.trim() ? ` · ${notas.trim()}` : ""}`;
+    const r = await crearPedido({ mesa: "LLEVAR", items: carrito, notas: notaLlevar, creadoPor: user?.id || "u2", esQr: false });
     if (!r.ok) { setAlertMsg(r.error); return; }
+    const lineas = carrito.map((i) => `- ${i.cantidad}x ${i.nombre} (${formatCOP(i.subtotal)})`);
+    const msg = [
+      `Hola ${nombreLlevar.trim()}, soy Gigi Papas. Tu pedido ${r.pedidoId} quedó registrado:`,
+      "",
+      ...lineas,
+      "",
+      `Total: ${formatCOP(calcTotal(carrito))}`,
+      "Te avisamos por aquí cuando esté listo.",
+    ].join("\n");
+    setUltimoWa(`https://wa.me/${normalizarWhatsApp(telLlevar)}?text=${encodeURIComponent(msg)}`);
     setCarrito([]);
-    setMesa("1");
     setNotas("");
-    setShowCreate(false);
+    setNombreLlevar("");
+    setTelLlevar("");
+    setDirLlevar("");
+    // Se deja el modal abierto mostrando el botón para avisar al cliente
   };
 
   const handlePrintCocina = async (pedidoId: string) => {
@@ -134,7 +167,7 @@ export default function PedidosPage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <p className="font-black text-sm">{p.id}</p>
                   <Badge className={`${ESTADOS_COLOR[p.estado]} text-[11px]`}>{ESTADOS_LABEL[p.estado]}</Badge>
-                  <span className="text-xs bg-zinc-900 text-white px-2 py-0.5 rounded-full">Mesa {p.mesa}</span>
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${p.mesa === "LLEVAR" ? "bg-[#25D366] text-white" : "bg-zinc-900 text-white"}`}>{p.mesa === "LLEVAR" ? "Para llevar" : `Mesa ${p.mesa}`}</span>
                   <span className="text-xs font-bold text-[#FF6B00]">{formatCOP(p.total)}</span>
                   {p.medioPago === "transferencia" && <span className="text-[10px] bg-blue-100 border border-blue-200 text-blue-700 px-1.5 py-0.5 rounded-full font-bold">Transferencia</span>}
                   {p.esQr && <span className="text-[10px] bg-purple-100 border border-purple-200 text-purple-700 px-1.5 py-0.5 rounded-full font-bold">QR</span>}
@@ -206,18 +239,57 @@ export default function PedidosPage() {
               </div>
               {/* Carrito dentro del modal */}
               <div className="min-h-0 flex flex-col p-3 sm:p-4 gap-3 overflow-auto">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <Label>Mesa</Label>
-                    <Select value={mesa} onChange={(e) => setMesa(e.target.value)}>
-                      {mesas.map((m) => <option key={m.id} value={m.numero}>Mesa {m.numero} — {m.estado}</option>)}
-                    </Select>
-                  </div>
-                  <div className="flex flex-col justify-end">
-                    <p className="text-xs text-zinc-500">Total</p>
-                    <p className="font-black text-lg">{formatCOP(totalCarrito)} · {carrito.reduce((a,i)=>a+i.cantidad,0)} ítems</p>
-                  </div>
+                <div className="grid grid-cols-2 gap-2 bg-zinc-100 rounded-xl p-1">
+                  <button
+                    type="button"
+                    onClick={() => setTipoPedido("mesa")}
+                    className={`px-3 py-2 rounded-lg text-sm font-bold ${tipoPedido === "mesa" ? "bg-black text-white" : "text-zinc-600"}`}
+                  >
+                    En mesa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipoPedido("whatsapp")}
+                    className={`px-3 py-2 rounded-lg text-sm font-bold ${tipoPedido === "whatsapp" ? "bg-[#25D366] text-white" : "text-zinc-600"}`}
+                  >
+                    Por WhatsApp
+                  </button>
                 </div>
+                {tipoPedido === "mesa" ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <Label>Mesa</Label>
+                      <Select value={mesa} onChange={(e) => setMesa(e.target.value)}>
+                        {mesas.map((m) => <option key={m.id} value={m.numero}>Mesa {m.numero} — {m.estado}</option>)}
+                      </Select>
+                    </div>
+                    <div className="flex flex-col justify-end">
+                      <p className="text-xs text-zinc-500">Total</p>
+                      <p className="font-black text-lg">{formatCOP(totalCarrito)} · {carrito.reduce((a,i)=>a+i.cantidad,0)} ítems</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div>
+                      <Label>Nombre del cliente *</Label>
+                      <Input value={nombreLlevar} onChange={(e) => setNombreLlevar(e.target.value)} placeholder="Ej. María" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label>Teléfono (WhatsApp) *</Label>
+                        <Input value={telLlevar} onChange={(e) => setTelLlevar(e.target.value.replace(/\D/g, ""))} placeholder="300..." inputMode="tel" />
+                      </div>
+                      <div>
+                        <Label>Dirección</Label>
+                        <Input value={dirLlevar} onChange={(e) => setDirLlevar(e.target.value)} placeholder="Barrio / dir" />
+                      </div>
+                    </div>
+                    <div className="flex flex-col justify-end">
+                      <p className="text-xs text-zinc-500">Total</p>
+                      <p className="font-black text-lg">{formatCOP(totalCarrito)} · {carrito.reduce((a,i)=>a+i.cantidad,0)} ítems</p>
+                    </div>
+                  </div>
+                )}
                 {carrito.length === 0 ? (
                   <p className="text-sm text-zinc-400 text-center py-6 border-2 border-dashed rounded-xl">Toca un producto para agregarlo</p>
                 ) : (
@@ -245,7 +317,19 @@ export default function PedidosPage() {
                 <div className="bg-black text-white rounded-xl p-3 flex justify-between items-center">
                   <span className="font-bold">Total</span><span className="font-black text-[#FF6B00] text-xl">{formatCOP(totalCarrito)}</span>
                 </div>
-                <Button size="lg" className="w-full bg-[#FF6B00] hover:bg-[#E55F00]" onClick={handleCrear} disabled={carrito.length===0 || !mesa}>Crear pedido · Mesa {mesa || "?"}</Button>
+                <Button
+                  size="lg"
+                  className={`w-full ${tipoPedido === "whatsapp" ? "bg-[#25D366] hover:brightness-95" : "bg-[#FF6B00] hover:bg-[#E55F00]"}`}
+                  onClick={handleCrear}
+                  disabled={carrito.length===0 || (tipoPedido === "mesa" && !mesa)}
+                >
+                  {tipoPedido === "whatsapp" ? "Crear y avisar por WhatsApp" : `Crear pedido · Mesa ${mesa || "?"}`}
+                </Button>
+                {ultimoWa && (
+                  <a href={ultimoWa} target="_blank" rel="noopener noreferrer" className="inline-flex w-full items-center justify-center gap-2 border border-[#25D366] text-[#128C4B] bg-[#25D366]/10 px-4 py-2.5 rounded-xl font-bold text-sm">
+                    Abrir chat con el cliente
+                  </a>
+                )}
                 {carrito.length>0 && <Button variant="outline" className="w-full" onClick={()=>setCarrito([])}>Vaciar carrito</Button>}
               </div>
             </div>
