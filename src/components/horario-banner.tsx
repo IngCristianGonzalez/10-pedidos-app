@@ -37,7 +37,13 @@ export function HorarioBanner() {
   const target = nextOpen;
   const parts = target ? countdownParts(target, now) : null;
   const pad2 = (n: number) => String(n).padStart(2, "0");
-  const diaStr = target ? target.toLocaleDateString("es-CO", { weekday: "long", hour: "2-digit", minute: "2-digit" }) : "";
+  // toLocaleString (no toLocaleDateString) para que hora/minuto no se pierdan según navegador.
+  const diaStr = target
+    ? target.toLocaleString("es-CO", { weekday: "long", hour: "2-digit", minute: "2-digit" })
+    : "";
+  const horaExacta = target
+    ? target.toLocaleString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: true })
+    : "";
 
   if (dismissed) {
     return (
@@ -65,7 +71,7 @@ export function HorarioBanner() {
         </div>
         <div className="px-6 pt-6 pb-6">
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#0A0A0A]">Estamos cerrados</h2>
-          <p className="text-sm text-zinc-600 mt-2">{cerradoTemporal ? mensajeCerrado : `Nuestro horario de atención comienza el ${diaStr}.`}</p>
+          <p className="text-sm text-zinc-600 mt-2">{cerradoTemporal ? mensajeCerrado : target ? `Abrimos el ${diaStr} (${horaExacta}).` : "Hoy no hay servicio. Revisa el horario semanal."}</p>
           {parts && (
             <div className="mt-4 bg-black rounded-2xl px-4 py-3 w-full">
               <span className="text-xs tracking-widest text-white/60">ABRIMOS EN</span>

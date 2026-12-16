@@ -58,6 +58,7 @@ export default function MesaPublicPage() {
 
   const handlePedir = async () => {
     if (!mesa) return;
+    if (!isOpen) { setAlertMsg("Estamos cerrados en este momento. Vuelve en el horario de atención."); return; }
     if (carrito.length === 0) { setAlertMsg("Agrega al menos 1 producto al carrito"); return; }
     const r = await crearPedido({ mesa: mesa.numero, items: carrito, notas, creadoPor: "qr", esQr: true });
     if (!r.ok) { setAlertMsg(r.error); return; }
@@ -381,7 +382,7 @@ export default function MesaPublicPage() {
             )}
             <div><Label>Notas cocina</Label><Textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Sin cebolla, extra queso..." rows={2} /></div>
             <div className="bg-[#1d1d1f] text-white rounded-2xl p-3 flex justify-between items-center"><span className="font-medium">Total</span><span className="font-semibold text-[#FF6B00] tabular-nums">{formatCOP(totalCarrito)}</span></div>
-            <Button className="w-full" size="lg" onClick={handlePedir} disabled={carrito.length === 0}>Enviar pedido Mesa {mesa.numero}</Button>
+            <Button className="w-full" size="lg" onClick={handlePedir} disabled={carrito.length === 0 || !isOpen}>{isOpen ? `Enviar pedido Mesa ${mesa.numero}` : "Cerrado ahora"}</Button>
           </CardContent>
         </Card>
       </main>

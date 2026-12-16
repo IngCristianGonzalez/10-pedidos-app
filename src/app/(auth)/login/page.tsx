@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input, Label, PasswordInput } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { HorarioBanner } from "@/components/horario-banner";
 
@@ -90,7 +90,7 @@ export default function LoginPage() {
               </div>
               <div>
                 <Label>Contraseña</Label>
-                <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••" />
+                <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••" autoComplete="current-password" />
               </div>
               {error && <p className="text-sm text-red-600 bg-red-50 p-2 rounded-lg">{error}</p>}
               <Button type="submit" className="w-full">Entrar</Button>

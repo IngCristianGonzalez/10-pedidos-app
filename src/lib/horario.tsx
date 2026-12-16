@@ -42,54 +42,99 @@ async function loadShared(): Promise<HorarioConfig | null> {
   }
 }
 
-function saveShared(cfg: HorarioConfig) {
+async function saveShared(cfg: HorarioConfig): Promise<{ ok: boolean; error?: string }> {
   // Escritura vía servidor (service_role). La key anónima es solo-lectura.
-  fetch("/api/config", {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      tipo: "horario",
-      datos: { horarios: cfg.horarios, cerradoTemporal: cfg.cerradoTemporal, mensajeCerrado: cfg.mensajeCerrado },
-    }),
-  })
-    .then((res) =>
-      res.json().catch(() => null).then((json) => {
-        if (!res.ok || !json?.ok) console.error("[API] negocio_horario:", json?.error || res.status);
-      })
-    )
-    .catch((e) => console.error("[API] negocio_horario:", e));
+  try {
+    const res = await fetch("/api/config", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tipo: "horario",
+        datos: { horarios: cfg.horarios, cerradoTemporal: cfg.cerradoTemporal, mensajeCerrado: cfg.mensajeCerrado },
+      }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.ok) {
+      const err = (json?.error as string) || `HTTP ${res.status}`;
+      console.error("[API] negocio_horario:", err);
+      return { ok: false, error: err };
+    }
+    return { ok: true };
+  } catch (e) {
+    const err = (e as Error).message || "Error de red";
+    console.error("[API] negocio_horario:", err);
+    return { ok: false, error: err };
+  }
+}
+
+function parseHM(s: string): number {
+  // "18:00" -> minutos desde medianoche. Tolera "18", "18:30:00", espacios.
+  const m = String(s || "").trim().match(/^(\d{1,2})(?::(\d{1,2}))?(?::\d{1,2})?$/);
+  if (!m) return NaN;
+  const h = Number(m[1]);
+  const min = Number(m[2] ?? "0");
+  if (h < 0 || h > 23 || min < 0 || min > 59) return NaN;
+  return h * 60 + min;
 }
 
 export function isOpenNow(cfg: HorarioConfig, now = new Date()): boolean {
   if (cfg.cerradoTemporal) return false;
-  const dia = now.getDay();
-  const h = cfg.horarios.find((x) => x.dia === dia);
-  if (!h || !h.activo) return false;
-  const [ah, am] = h.abre.split(":").map(Number);
-  const [ch, cm] = h.cierra.split(":").map(Number);
   const mins = now.getHours() * 60 + now.getMinutes();
-  const openMins = ah * 60 + am;
-  const closeMins = ch * 60 + cm;
-  return mins >= openMins && mins < closeMins;
+
+  // 1) Horario de hoy (incluye trasnoche: cierra <= abre => sigue abierto hasta el día siguiente)
+  const h = cfg.horarios.find((x) => x.dia === now.getDay());
+  if (h?.activo) {
+    const openMins = parseHM(h.abre);
+    const closeMins = parseHM(h.cierra);
+    if (!Number.isNaN(openMins) && !Number.isNaN(closeMins)) {
+      if (closeMins > openMins) {
+        if (mins >= openMins && mins < closeMins) return true;
+      } else if (closeMins < openMins) {
+        // Cruza medianoche: hoy desde abre hasta 24:00
+        if (mins >= openMins) return true;
+      } else {
+        // abre == cierra => abierto 24h
+        return true;
+      }
+    }
+  }
+
+  // 2) Trasnoche del día anterior: si ayer cerró después de medianoche y aún no pasa esa hora
+  const prev = new Date(now);
+  prev.setDate(now.getDate() - 1);
+  const hp = cfg.horarios.find((x) => x.dia === prev.getDay());
+  if (hp?.activo) {
+    const openMins = parseHM(hp.abre);
+    const closeMins = parseHM(hp.cierra);
+    if (!Number.isNaN(openMins) && !Number.isNaN(closeMins) && closeMins < openMins) {
+      if (mins < closeMins) return true;
+    }
+  }
+  return false;
 }
 
 export function nextOpening(cfg: HorarioConfig, now = new Date()): Date | null {
+  if (cfg.cerradoTemporal) {
+    // Si está en cierre temporal no hay próxima apertura calculable
+    return null;
+  }
+  if (isOpenNow(cfg, now)) return null;
   for (let i = 0; i < 8; i++) {
     const d = new Date(now);
     d.setDate(now.getDate() + i);
-    const dia = d.getDay();
-    const h = cfg.horarios.find((x) => x.dia === dia);
+    const h = cfg.horarios.find((x) => x.dia === d.getDay());
     if (!h || !h.activo) continue;
-    const [ah, am] = h.abre.split(":").map(Number);
+    const openMins = parseHM(h.abre);
+    if (Number.isNaN(openMins)) continue;
     const open = new Date(d);
-    open.setHours(ah, am, 0, 0);
+    open.setHours(Math.floor(openMins / 60), openMins % 60, 0, 0);
     if (i === 0) {
-      const [ch, cm] = h.cierra.split(":").map(Number);
-      const close = new Date(d);
-      close.setHours(ch, cm, 0, 0);
       if (now < open) return open;
-      if (now >= open && now < close) return null;
-    } else return open;
+      // Si ya pasó la apertura de hoy (o estamos en el tramo post-medianoche
+      // del día anterior), seguir buscando desde mañana.
+      continue;
+    }
+    return open;
   }
   return null;
 }
@@ -115,11 +160,13 @@ export function formatCountdown(target: Date, now = new Date()): string {
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
 type Ctx = HorarioConfig & {
-  updateHorarios: (h: DiaHorario[]) => void;
-  setCerradoTemporal: (v: boolean) => void;
-  setMensajeCerrado: (s: string) => void;
+  updateHorarios: (h: DiaHorario[]) => Promise<{ ok: boolean; error?: string }>;
+  setCerradoTemporal: (v: boolean) => Promise<{ ok: boolean; error?: string }>;
+  setMensajeCerrado: (s: string) => Promise<{ ok: boolean; error?: string }>;
   isOpen: boolean;
   nextOpen: Date | null;
+  saveError: string | null;
+  now: Date;
 };
 const HorarioCtx = createContext<Ctx | null>(null);
 
@@ -128,18 +175,27 @@ export function HorarioProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined") {
       try {
         const raw = localStorage.getItem(STORAGE_HORARIO);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Normaliza: garantiza 7 días aunque el storage viejo esté incompleto
+          if (Array.isArray(parsed?.horarios)) return parsed as HorarioConfig;
+        }
       } catch {}
     }
     return { horarios: DEFAULT_HORARIO, cerradoTemporal: false, mensajeCerrado: "Estamos cerrados temporalmente. Vuelve pronto." };
   });
   const [now, setNow] = useState(new Date());
+  const [saveError, setSaveError] = useState<string | null>(null);
   const cfgRef = useRef(cfg);
   cfgRef.current = cfg;
+  // Timestamp de la última edición local: el sync no debe pisarla antes de 90s,
+  // porque saveShared (servidor) puede tardar o fallar y si no, el cambio se "revierte solo".
+  const lastLocalSave = useRef(0);
 
-  // Sincroniza con Supabase (fuente compartida). Solo aplica si cambió,
-  // para no pisar ediciones en curso.
+  // Sincroniza con Supabase (fuente compartida). Solo aplica si cambió
+  // y no hay una edición local reciente pendiente de subir.
   const syncShared = useCallback(async () => {
+    if (Date.now() - lastLocalSave.current < 90000) return;
     const shared = await loadShared();
     if (shared && JSON.stringify(shared) !== JSON.stringify(cfgRef.current)) {
       save(shared);
@@ -157,24 +213,37 @@ export function HorarioProvider({ children }: { children: React.ReactNode }) {
     };
   }, [syncShared]);
 
-  const persist = (next: HorarioConfig) => {
+  const persist = async (next: HorarioConfig) => {
+    lastLocalSave.current = Date.now();
     setCfg(next);
     save(next);
-    saveShared(next);
+    const r = await saveShared(next);
+    if (!r.ok) {
+      // No se pudo subir al servidor: queda guardado solo en este dispositivo.
+      // No revertimos; avisamos para que el admin revise SUPABASE_SERVICE_ROLE_KEY en Render.
+      setSaveError(r.error ?? "No se pudo sincronizar");
+    } else {
+      setSaveError(null);
+    }
+    return r;
   };
 
   const updateHorarios = (h: DiaHorario[]) => {
-    persist({ ...cfgRef.current, horarios: h });
+    // Normaliza horas vacías para no guardar "NaN"
+    const norm = h.map((x) => ({ ...x, abre: x.abre || "18:00", cierra: x.cierra || "23:00" }));
+    return persist({ ...cfgRef.current, horarios: norm });
   };
   const setCerradoTemporal = (v: boolean) => {
-    persist({ ...cfgRef.current, cerradoTemporal: v });
+    return persist({ ...cfgRef.current, cerradoTemporal: v });
   };
   const setMensajeCerrado = (s: string) => {
-    persist({ ...cfgRef.current, mensajeCerrado: s });
+    return persist({ ...cfgRef.current, mensajeCerrado: s });
   };
 
   return (
-    <HorarioCtx.Provider value={{ ...cfg, updateHorarios, setCerradoTemporal, setMensajeCerrado, isOpen: isOpenNow(cfg, now), nextOpen: nextOpening(cfg, now) }}>
+    <HorarioCtx.Provider
+      value={{ ...cfg, updateHorarios, setCerradoTemporal, setMensajeCerrado, isOpen: isOpenNow(cfg, now), nextOpen: nextOpening(cfg, now), saveError, now }}
+    >
       {children}
     </HorarioCtx.Provider>
   );

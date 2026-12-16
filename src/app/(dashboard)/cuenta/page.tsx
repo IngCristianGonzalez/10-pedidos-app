@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useAuth, generateTOTP } from "@/lib/auth";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input, Label, PasswordInput } from "@/components/ui/input";
 import { QRCodeSVG } from "qrcode.react";
 import { AlertModal } from "@/components/ui/modal";
 import { useHorario, DIAS } from "@/lib/horario";
@@ -119,15 +119,15 @@ export default function CuentaPage() {
           <form onSubmit={handleChangePass} className="space-y-3">
             <div>
               <Label>Contraseña actual</Label>
-              <Input type="password" value={oldPass} onChange={(e) => setOldPass(e.target.value)} placeholder="Actual" required />
+              <PasswordInput value={oldPass} onChange={(e) => setOldPass(e.target.value)} placeholder="Actual" required autoComplete="current-password" />
             </div>
             <div>
               <Label>Nueva contraseña</Label>
-              <Input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} placeholder="Mínimo 4 caracteres" required />
+              <PasswordInput value={newPass} onChange={(e) => setNewPass(e.target.value)} placeholder="Mínimo 4 caracteres" required autoComplete="new-password" />
             </div>
             <div>
               <Label>Confirmar nueva</Label>
-              <Input type="password" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} placeholder="Repite nueva" required />
+              <PasswordInput value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} placeholder="Repite nueva" required autoComplete="new-password" />
             </div>
             {error && <p className="text-sm text-red-600 bg-red-50 p-2 rounded-xl">{error}</p>}
             <Button type="submit" className="w-full">Actualizar contraseña</Button>
@@ -203,12 +203,31 @@ export default function CuentaPage() {
       {user.rol === "admin" && (
         <Card className="border-orange-200 bg-orange-50/30">
           <CardHeader>
-            <p className="font-black">Horarios de atención</p>
+            <p className="font-black">
+              Horarios de atención{" "}
+              <span className={`text-xs px-2 py-1 rounded-full border ml-2 ${horario.isOpen ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-red-50 border-red-200 text-red-700"}`}>
+                {horario.isOpen ? "● Abierto ahora" : "● Cerrado ahora"}
+              </span>
+            </p>
             <p className="text-sm text-zinc-500">Solo admin. Define cuándo el local está abierto. Si está cerrado se muestra cartel con contador y ver menú abajo.</p>
+            <p className="text-xs text-zinc-400 mt-1">
+              Hora del dispositivo: {horario.now.toLocaleString("es-CO", { weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+              {horario.nextOpen && !horario.isOpen && (
+                <> · abre {horario.nextOpen.toLocaleString("es-CO", { weekday: "long", hour: "2-digit", minute: "2-digit" })}</>
+              )}
+            </p>
+            {horario.saveError && (
+              <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2 mt-2">
+                No se pudo sincronizar con los demás dispositivos ({horario.saveError}). Quedó guardado solo en este equipo. Revisa SUPABASE_SERVICE_ROLE_KEY en Render y la tabla negocio_horario.
+              </p>
+            )}
           </CardHeader>
           <CardContent className="space-y-3">
             <label className="flex items-center gap-2 text-sm font-medium">
-              <input type="checkbox" checked={horario.cerradoTemporal} onChange={(e) => horario.setCerradoTemporal(e.target.checked)} />
+              <input type="checkbox" checked={horario.cerradoTemporal} onChange={async (e) => {
+                const r = await horario.setCerradoTemporal(e.target.checked);
+                if (!r.ok) setMsg({ title: "Guardado solo en este equipo", desc: `No se sincronizó: ${r.error}. Revisa la configuración del servidor.` });
+              }} />
               Cerrado temporalmente
             </label>
             {horario.cerradoTemporal && (
@@ -237,7 +256,12 @@ export default function CuentaPage() {
                 </div>
               ))}
             </div>
-            <Button onClick={() => { horario.updateHorarios(localHorarios); setMsg({ title: "Horarios guardados", desc: "Se actualizaron los horarios. El cartel de cerrado se mostrará según corresponda." }); }} className="w-full">Guardar horarios</Button>
+            <p className="text-[11px] text-zinc-400">Si cierra al día siguiente (ej. 18:00 → 02:00) el sistema lo cuenta como trasnoche y queda abierto pasada la medianoche.</p>
+            <Button onClick={async () => {
+              const r = await horario.updateHorarios(localHorarios);
+              if (r.ok) setMsg({ title: "Horarios guardados", desc: "Se actualizaron los horarios en todos los dispositivos." });
+              else setMsg({ title: "Guardado solo en este equipo", desc: `No se sincronizó: ${r.error}. Revisa SUPABASE_SERVICE_ROLE_KEY en Render y la tabla negocio_horario.` });
+            }} className="w-full">Guardar horarios</Button>
           </CardContent>
         </Card>
       )}
