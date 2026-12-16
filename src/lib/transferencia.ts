@@ -28,8 +28,8 @@ export function getDatosTransferencia(): DatosTransferencia {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const p = JSON.parse(raw);
-      // Migración: si guardó antes sin whatsapp, hereda nequi
-      if (!p.whatsapp && p.nequi) p.whatsapp = p.nequi;
+      // Migración: si guardó antes sin whatsapp, usa el número por defecto (323...), no el Nequi
+      if (!p.whatsapp) p.whatsapp = TRANSFERENCIA_DEFAULT.whatsapp;
       return { ...TRANSFERENCIA_DEFAULT, ...p };
     }
   } catch {}
@@ -59,7 +59,8 @@ function rowADatos(row: NegocioRow): DatosTransferencia {
     bancolombia: row.bancolombia ?? TRANSFERENCIA_DEFAULT.bancolombia,
     mensaje: row.mensaje || TRANSFERENCIA_DEFAULT.mensaje,
     qrImage: row.qr_image || "",
-    whatsapp: row.whatsapp || nequi,
+    // Si la BD aún no tiene whatsapp, usa el número por defecto (323...), NO el Nequi
+    whatsapp: row.whatsapp || TRANSFERENCIA_DEFAULT.whatsapp,
   };
 }
 
