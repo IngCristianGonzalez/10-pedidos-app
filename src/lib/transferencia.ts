@@ -8,6 +8,7 @@ export type DatosTransferencia = {
   bancolombia: string;
   mensaje: string;
   qrImage: string; // URL pública Supabase Storage, dataURL local o "" (sin QR)
+  whatsapp: string; // Número que recibe pedidos por WhatsApp (ej. 3001234567). "" = usa nequi.
 };
 
 export const TRANSFERENCIA_DEFAULT: DatosTransferencia = {
@@ -16,6 +17,7 @@ export const TRANSFERENCIA_DEFAULT: DatosTransferencia = {
   bancolombia: "Ahorros 123-456789-00",
   mensaje: "Escanea el QR o transfiere al Nequi, envía el comprobante por WhatsApp y pulsa “Ya pagué”. Tu pedido pasa directo a preparación.",
   qrImage: "",
+  whatsapp: "",
 };
 
 const KEY = "gigi_transferencia_datos";
@@ -24,7 +26,12 @@ const KEY = "gigi_transferencia_datos";
 export function getDatosTransferencia(): DatosTransferencia {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...TRANSFERENCIA_DEFAULT, ...JSON.parse(raw) };
+    if (raw) {
+      const p = JSON.parse(raw);
+      // Migración: si guardó antes sin whatsapp, hereda nequi
+      if (!p.whatsapp && p.nequi) p.whatsapp = p.nequi;
+      return { ...TRANSFERENCIA_DEFAULT, ...p };
+    }
   } catch {}
   return TRANSFERENCIA_DEFAULT;
 }
@@ -41,15 +48,18 @@ type NegocioRow = {
   bancolombia: string | null;
   mensaje: string | null;
   qr_image: string | null;
+  whatsapp: string | null;
 };
 
 function rowADatos(row: NegocioRow): DatosTransferencia {
+  const nequi = row.nequi || TRANSFERENCIA_DEFAULT.nequi;
   return {
     titular: row.titular || TRANSFERENCIA_DEFAULT.titular,
-    nequi: row.nequi || TRANSFERENCIA_DEFAULT.nequi,
+    nequi,
     bancolombia: row.bancolombia ?? TRANSFERENCIA_DEFAULT.bancolombia,
     mensaje: row.mensaje || TRANSFERENCIA_DEFAULT.mensaje,
     qrImage: row.qr_image || "",
+    whatsapp: row.whatsapp || nequi,
   };
 }
 

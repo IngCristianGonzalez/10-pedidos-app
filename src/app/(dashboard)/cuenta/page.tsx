@@ -319,6 +319,11 @@ export default function CuentaPage() {
               )}
             </div>
             <div>
+              <Label>WhatsApp que recibe pedidos (llevar + mesas)</Label>
+              <Input value={datosT.whatsapp} onChange={(e) => setDatosT({ ...datosT, whatsapp: e.target.value.replace(/\D/g, "") })} placeholder="3001234567" inputMode="tel" />
+              <p className="text-xs text-zinc-400 mt-1">A este número llega el mensaje de WhatsApp con todo el pedido. Si lo dejas vacío se usa el Nequi.</p>
+            </div>
+            <div>
               <Label>Mensaje al cliente</Label>
               <Textarea value={datosT.mensaje} onChange={(e) => setDatosT({ ...datosT, mensaje: e.target.value })} rows={2} />
             </div>

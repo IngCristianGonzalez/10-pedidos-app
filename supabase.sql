@@ -73,6 +73,9 @@ create table if not exists negocio_config (
   updated_at timestamptz default now()
 );
 insert into negocio_config (id) values ('gigi') on conflict (id) do nothing;
+-- WhatsApp que recibe los pedidos (para llevar / domicilio). Si está vacío se usa el Nequi.
+alter table negocio_config add column if not exists whatsapp text not null default '';
+update negocio_config set whatsapp = nequi where id = 'gigi' and (whatsapp is null or whatsapp = '');
 
 -- Bucket público para el QR de Nequi (la subida la hace el servidor con service_role)
 insert into storage.buckets (id, name, public)

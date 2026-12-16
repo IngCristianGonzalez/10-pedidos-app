@@ -11,6 +11,9 @@ export default function Home() {
       <h1 className="mt-4 text-3xl md:text-4xl font-semibold tracking-tight text-[#FF6B00]">Gigi Papas</h1>
       <p className="tracking-[0.3em] text-xs md:text-sm text-white/70">COMIDAS RAPIDAS</p>
       <div className="mt-8 flex flex-col sm:flex-row gap-3 w-full max-w-sm justify-center">
+        <Link href="/llevar" className="bg-[#25D366] hover:brightness-95 text-white px-8 py-3 rounded-full font-semibold transition text-center">
+          Pedir para llevar
+        </Link>
         <Link href="/login" className="bg-[#FF6B00] hover:bg-[#E55F00] text-white px-8 py-3 rounded-full font-semibold transition text-center">
           Iniciar sesion
         </Link>

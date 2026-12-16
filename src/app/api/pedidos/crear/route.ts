@@ -29,9 +29,13 @@ export async function POST(req: Request) {
     const parsed = BodySchema.parse(body);
     const sb = getSupabaseAdmin();
 
-    const { data: mesaRow, error: mesaErr } = await sb.from("mesas").select("*").eq("numero", parsed.mesa).maybeSingle();
-    if (mesaErr || !mesaRow) return NextResponse.json({ ok: false, error: "Mesa no existe" }, { status: 404 });
-    const mesa = mapMesa(mesaRow as unknown as MesaRow);
+    const esLlevar = ["0", "llevar", "para-llevar", "domicilio", "whatsapp"].includes(parsed.mesa.trim().toLowerCase());
+    let mesa: { id: string; numero: string; pedidoActivoIds: string[] } | null = null;
+    if (!esLlevar) {
+      const { data: mesaRow, error: mesaErr } = await sb.from("mesas").select("*").eq("numero", parsed.mesa).maybeSingle();
+      if (mesaErr || !mesaRow) return NextResponse.json({ ok: false, error: "Mesa no existe" }, { status: 404 });
+      mesa = mapMesa(mesaRow as unknown as MesaRow);
+    }
 
     // Totales calculados en servidor (no se confía en el cliente)
     const items = parsed.items.map((i) => ({ ...i, subtotal: i.precio * i.cantidad }));
@@ -40,10 +44,11 @@ export async function POST(req: Request) {
     const pedidoId = uid("PED-");
     const ticketId = uid("TK-");
 
+    const numeroMesa = esLlevar ? "LLEVAR" : mesa!.numero;
     const pedidoRow = toPedidoRow({
       id: pedidoId,
-      mesa: mesa.numero,
-      mesaId: mesa.id,
+      mesa: numeroMesa,
+      mesaId: esLlevar ? null : mesa!.id,
       items,
       estado: "pendiente",
       total,
@@ -66,8 +71,8 @@ export async function POST(req: Request) {
     const ticketRow = toTicketRow({
       id: ticketId,
       pedidoId,
-      mesaId: mesa.id,
-      numeroMesa: mesa.numero,
+      mesaId: esLlevar ? "" : mesa!.id,
+      numeroMesa,
       items,
       notas: parsed.notas,
       impresoEn: null,
@@ -77,9 +82,11 @@ export async function POST(req: Request) {
     const { error: tErr } = await sb.from("tickets_cocina").insert(ticketRow);
     if (tErr) console.error("[pedidos/crear] insert tickets_cocina:", tErr.code, tErr.message, tErr.details ?? "");
 
-    // Ocupa mesa
-    const ids = [...mesa.pedidoActivoIds, pedidoId];
-    await sb.from("mesas").update({ estado: "ocupada", pedido_activo_ids: ids, updated_at: now }).eq("id", mesa.id);
+    // Ocupa mesa (solo pedidos en mesa física)
+    if (!esLlevar) {
+      const ids = [...mesa!.pedidoActivoIds, pedidoId];
+      await sb.from("mesas").update({ estado: "ocupada", pedido_activo_ids: ids, updated_at: now }).eq("id", mesa!.id);
+    }
 
     const { data: created } = await sb.from("pedidos").select("*").eq("id", pedidoId).maybeSingle();
     const { data: createdTicket } = await sb.from("tickets_cocina").select("*").eq("id", ticketId).maybeSingle();

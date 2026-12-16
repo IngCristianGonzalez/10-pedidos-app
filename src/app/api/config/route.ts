@@ -11,6 +11,7 @@ const BodySchema = z.discriminatedUnion("tipo", [
       bancolombia: z.string().max(80),
       mensaje: z.string().max(500),
       qrImage: z.string().max(1_000_000),
+      whatsapp: z.string().max(20).optional().default(""),
     }),
   }),
   z.object({
@@ -40,11 +41,31 @@ export async function PATCH(req: Request) {
           bancolombia: d.bancolombia,
           mensaje: d.mensaje,
           qr_image: d.qrImage,
+          whatsapp: d.whatsapp || d.nequi,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" }
       );
-      if (error) return NextResponse.json({ ok: false, error: "No se pudo guardar" }, { status: 500 });
+      if (error) {
+        // Si la columna whatsapp aún no existe en Supabase, reintenta sin ella
+        if ((error as { code?: string }).code === "PGRST204" || /whatsapp/i.test((error as Error).message || "")) {
+          const { error: e2 } = await sb.from("negocio_config").upsert(
+            {
+              id: "gigi",
+              titular: d.titular,
+              nequi: d.nequi,
+              bancolombia: d.bancolombia,
+              mensaje: d.mensaje,
+              qr_image: d.qrImage,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "id" }
+          );
+          if (e2) return NextResponse.json({ ok: false, error: "No se pudo guardar" }, { status: 500 });
+        } else {
+          return NextResponse.json({ ok: false, error: "No se pudo guardar" }, { status: 500 });
+        }
+      }
     } else {
       const d = parsed.datos;
       const { error } = await sb.from("negocio_horario").upsert(
