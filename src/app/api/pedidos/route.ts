@@ -24,7 +24,7 @@ const CreateSchema = z.object({
 
 const PatchSchema = z.object({
   id: z.string().min(1),
-  estado: z.enum(["pendiente", "en_preparacion", "listo", "entregado", "pagado", "cancelado"]).optional(),
+  estado: z.enum(["pendiente", "pagado", "cancelado"]).optional(),
   medioPago: z.enum(["efectivo", "transferencia"]).nullable().optional(),
 });
 

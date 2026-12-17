@@ -116,7 +116,7 @@ export const PEDIDOS_MOCK: Pedido[] = [
     items: [
       { productoId: "p3", nombre: "Hamburguesa Gigi Doble", precio: 25000, cantidad: 1, subtotal: 25000 },
     ],
-    estado: "en_preparacion",
+    estado: "pendiente",
     total: 25000,
     notas: "Punto medio",
     medioPago: null,

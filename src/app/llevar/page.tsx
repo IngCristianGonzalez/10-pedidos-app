@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore, calcTotal } from "@/lib/store";
 import { formatCOP } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,24 @@ export default function LlevarPage() {
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [catActiva, setCatActiva] = useState<string>("todas");
   const [enviando, setEnviando] = useState(false);
+  const [modo, setModo] = useState<"recojo" | "domicilio">("recojo");
+  const [errores, setErrores] = useState<{ nombre?: string; telefono?: string; direccion?: string }>({});
+
+  // Recuerda tus datos en este dispositivo para el próximo pedido.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("gigi_llevar_datos");
+      if (!raw) return;
+      const d = JSON.parse(raw) as { nombre?: string; telefono?: string; direccion?: string; modo?: "recojo" | "domicilio" };
+      if (d.nombre) setNombre(d.nombre);
+      if (d.telefono) setTelefono(d.telefono);
+      if (d.direccion) setDireccion(d.direccion);
+      if (d.modo === "domicilio" || d.modo === "recojo") setModo(d.modo);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem("gigi_llevar_datos", JSON.stringify({ nombre, telefono, direccion, modo })); } catch {}
+  }, [nombre, telefono, direccion, modo]);
 
   const addToCart = (productoId: string) => {
     const p = productos.find((x) => x.id === productoId);
@@ -44,9 +62,19 @@ export default function LlevarPage() {
   const handlePedir = async () => {
     if (!isOpen) { setAlertMsg("Estamos cerrados en este momento. Vuelve en el horario de atención."); return; }
     if (carrito.length === 0) { setAlertMsg("Agrega al menos 1 producto al carrito"); return; }
-    if (!nombre.trim()) { setAlertMsg("Escribe tu nombre para el pedido para llevar"); return; }
+    const telLimpio = telefono.replace(/\D/g, "");
+    const err: typeof errores = {};
+    if (!nombre.trim()) err.nombre = "Escribe tu nombre";
+    if (!telLimpio) err.telefono = "Escribe tu teléfono para avisarte del pedido";
+    else if (!(telLimpio.length === 10 || (telLimpio.length === 12 && telLimpio.startsWith("57")))) err.telefono = "Teléfono inválido: debe tener 10 dígitos (ej: 3001234567)";
+    if (modo === "domicilio" && !direccion.trim()) err.direccion = "Escribe la dirección de entrega";
+    setErrores(err);
+    if (Object.keys(err).length > 0) {
+      document.getElementById("llevar-datos")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setEnviando(true);
-    const notaLlevar = `PARA LLEVAR · ${nombre.trim()}${telefono.trim() ? ` · Tel ${telefono.trim()}` : ""}${direccion.trim() ? ` · Dir ${direccion.trim()}` : ""}${notas.trim() ? ` · ${notas.trim()}` : ""}`;
+    const notaLlevar = `PARA LLEVAR · ${modo === "domicilio" ? "DOMICILIO" : "RECOJO EN LOCAL"} · ${nombre.trim()} · Tel ${telefono.trim()}${modo === "domicilio" ? ` · Dir ${direccion.trim()}` : ""}${notas.trim() ? ` · ${notas.trim()}` : ""}`;
     const items = [...carrito];
     // 1) Guarda en cocina (no bloquea el WhatsApp si falla el servidor)
     let pedidoId: string | null = null;
@@ -63,7 +91,7 @@ export default function LlevarPage() {
       pedidoId: pedidoId ?? undefined,
       nombre: nombre.trim(),
       telefono: telefono.trim() || undefined,
-      direccion: direccion.trim() || undefined,
+      direccion: modo === "domicilio" ? direccion.trim() || undefined : undefined,
       items,
       notas: notas.trim() || undefined,
     });
@@ -111,10 +139,10 @@ export default function LlevarPage() {
       <div id="menu" className="scroll-mt-28" />
       <main className="max-w-6xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-[1.4fr_0.9fr] gap-6 w-full min-w-0 overflow-hidden">
         <div className="space-y-6 min-w-0 w-full max-w-full overflow-hidden">
-          <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none w-full max-w-full min-w-0 snap-x snap-mandatory scroll-smooth touch-pan-x" style={{ WebkitOverflowScrolling: "touch" }}>
-            <button onClick={() => setCatActiva("todas")} className={`whitespace-nowrap shrink-0 snap-start px-4 py-2 rounded-full text-sm font-bold border ${catActiva === "todas" ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>Todas</button>
+          <div className="sticky top-[57px] z-10 -mx-4 px-4 py-2 bg-[#fbfbfd]/95 backdrop-blur flex gap-2 overflow-x-auto scrollbar-none w-full max-w-full min-w-0 snap-x snap-mandatory scroll-smooth touch-pan-x lg:static lg:bg-transparent lg:backdrop-blur-0 lg:py-0 lg:pb-2" style={{ WebkitOverflowScrolling: "touch" }}>
+            <button onClick={() => setCatActiva("todas")} className={`whitespace-nowrap shrink-0 snap-start px-4 py-2.5 rounded-full text-sm font-bold border min-h-[44px] ${catActiva === "todas" ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>Todas</button>
             {categorias.map((cat) => (
-              <button key={cat} onClick={() => setCatActiva(cat)} className={`whitespace-nowrap shrink-0 snap-start px-4 py-2 rounded-full text-sm font-bold border capitalize ${catActiva === cat ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>{cat}</button>
+              <button key={cat} onClick={() => setCatActiva(cat)} className={`whitespace-nowrap shrink-0 snap-start px-4 py-2.5 rounded-full text-sm font-bold border min-h-[44px] capitalize ${catActiva === cat ? "bg-[#FF6B00] text-white border-[#FF6B00]" : "bg-white border-black/10 hover:bg-zinc-50"}`}>{cat}</button>
             ))}
           </div>
 
@@ -127,20 +155,20 @@ export default function LlevarPage() {
                   <h2 className="text-lg font-black capitalize tracking-tight">{cat}</h2>
                   <span className="text-xs bg-zinc-100 px-2 py-0.5 rounded-full">{items.length} opciones</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0">
+                <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-3 w-full min-w-0">
                   {items.map((p) => (
-                    <div key={p.id} className="group flex flex-col min-w-0 gap-3 rounded-2xl border bg-white p-3 sm:p-4 hover:border-[#FF6B00]/30 transition overflow-hidden sm:flex-row">
-                      <button onClick={() => isOpen && addToCart(p.id)} disabled={!isOpen} className="relative w-full aspect-[16/10] sm:w-36 sm:h-36 sm:aspect-square shrink-0 overflow-hidden rounded-xl border bg-zinc-50 disabled:opacity-60">
+                    <div key={p.id} className="group flex flex-col lg:flex-row min-w-0 gap-2 lg:gap-3 rounded-2xl border bg-white p-2 sm:p-3 lg:p-4 hover:border-[#FF6B00]/30 transition overflow-hidden">
+                      <button onClick={() => isOpen && addToCart(p.id)} disabled={!isOpen} className="relative w-full aspect-[4/3] lg:w-36 lg:h-36 lg:aspect-square shrink-0 overflow-hidden rounded-xl border bg-zinc-50 disabled:opacity-60">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.imagen} alt={p.nombre} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </button>
                       <div className="flex min-w-0 flex-1 flex-col">
-                        <p className="text-base sm:text-[15px] font-bold leading-tight break-words">{p.nombre}</p>
-                        <p className="mt-1.5 text-sm sm:text-xs text-zinc-600 break-words whitespace-normal leading-relaxed">{p.descripcion}</p>
-                        <div className="mt-auto flex flex-col gap-2.5 pt-4 sm:flex-row sm:justify-between sm:items-center">
-                          <span className="text-xl sm:text-lg font-black text-[#FF6B00]">{formatCOP(p.precio)}</span>
+                        <p className="text-[15px] lg:text-[15px] font-bold leading-tight break-words line-clamp-2">{p.nombre}</p>
+                        <p className="mt-1 text-xs lg:text-xs text-zinc-600 break-words whitespace-normal leading-relaxed line-clamp-2 lg:line-clamp-none">{p.descripcion}</p>
+                        <div className="mt-auto flex flex-col gap-2 lg:gap-2.5 pt-2.5 lg:pt-4 lg:flex-row lg:justify-between lg:items-center">
+                          <span className="text-base lg:text-lg font-black text-[#FF6B00] tabular-nums">{formatCOP(p.precio)}{(() => { const q = carrito.find((c) => c.productoId === p.id)?.cantidad; return q ? <span className="ml-1.5 align-middle text-[10px] bg-[#FF6B00] text-white px-1.5 py-0.5 rounded-full font-bold tabular-nums">{q} en tu pedido</span> : null; })()}</span>
                           {isOpen ? (
-                            <button onClick={() => addToCart(p.id)} className="w-full sm:w-auto rounded-full bg-[#FF6B00] px-6 py-3 sm:py-2.5 text-[15px] sm:text-sm font-black text-white hover:bg-[#E55F00] min-h-[44px]">Agregar</button>
+                            <button onClick={() => addToCart(p.id)} className="w-full lg:w-auto rounded-full bg-[#FF6B00] px-4 lg:px-6 py-2.5 lg:py-3 text-sm lg:text-sm font-black text-white hover:bg-[#E55F00] min-h-[44px] active:scale-[0.98] transition">Agregar</button>
                           ) : (
                             <span className="w-full sm:w-auto text-center rounded-full border bg-zinc-100 px-6 py-3 text-sm font-bold text-zinc-500">Cerrado</span>
                           )}
@@ -154,23 +182,41 @@ export default function LlevarPage() {
           })}
         </div>
 
-        <Card className="border-[#FF6B00]/20 h-fit sticky top-[68px]">
+        <Card id="llevar-datos" className="border-[#FF6B00]/20 h-fit lg:sticky lg:top-[68px] scroll-mt-24">
           <CardHeader><p className="font-semibold tracking-tight">Tu pedido para llevar</p></CardHeader>
           <CardContent className="space-y-3">
+            <ol className="flex gap-1 text-[11px] font-bold text-zinc-500">
+              <li className="flex-1 text-center bg-zinc-50 border rounded-lg py-1.5">1. Elige</li>
+              <li className="flex-1 text-center bg-orange-50 border border-orange-200 text-[#FF6B00] rounded-lg py-1.5">2. Tus datos</li>
+              <li className="flex-1 text-center bg-zinc-50 border rounded-lg py-1.5">3. WhatsApp</li>
+            </ol>
             <div>
-              <Label>Tu nombre *</Label>
-              <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Cristian" />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label>Tu teléfono</Label>
-                <Input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="300..." inputMode="tel" />
-              </div>
-              <div>
-                <Label>Dirección</Label>
-                <Input value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Barrio / dir" />
+              <Label>¿Cómo lo recibes? *</Label>
+              <div className="grid grid-cols-2 gap-2 mt-1" role="radiogroup" aria-label="Modo de entrega">
+                <button type="button" role="radio" aria-checked={modo === "recojo"} onClick={() => setModo("recojo")} className={`min-h-[44px] rounded-xl border px-3 py-2.5 text-sm font-bold ${modo === "recojo" ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>Recojo en el local</button>
+                <button type="button" role="radio" aria-checked={modo === "domicilio"} onClick={() => setModo("domicilio")} className={`min-h-[44px] rounded-xl border px-3 py-2.5 text-sm font-bold ${modo === "domicilio" ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>Domicilio</button>
               </div>
             </div>
+            <div>
+              <Label htmlFor="llevar-nombre">Tu nombre *</Label>
+              <Input id="llevar-nombre" value={nombre} onChange={(e) => { setNombre(e.target.value); setErrores((x) => ({ ...x, nombre: undefined })); }} placeholder="Ej. Cristian" autoComplete="name" aria-invalid={!!errores.nombre} />
+              {errores.nombre && <p role="alert" className="text-xs text-red-600 mt-1">{errores.nombre}</p>}
+            </div>
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+              <div>
+                <Label htmlFor="llevar-tel">Tu teléfono *</Label>
+                <Input id="llevar-tel" value={telefono} onChange={(e) => { setTelefono(e.target.value.replace(/[^0-9+ ]/g, "")); setErrores((x) => ({ ...x, telefono: undefined })); }} placeholder="3001234567" inputMode="tel" autoComplete="tel" aria-invalid={!!errores.telefono} />
+                {errores.telefono && <p role="alert" className="text-xs text-red-600 mt-1">{errores.telefono}</p>}
+              </div>
+              {modo === "domicilio" && (
+                <div>
+                  <Label htmlFor="llevar-dir">Dirección *</Label>
+                  <Input id="llevar-dir" value={direccion} onChange={(e) => { setDireccion(e.target.value); setErrores((x) => ({ ...x, direccion: undefined })); }} placeholder="Barrio / dir" autoComplete="street-address" aria-invalid={!!errores.direccion} />
+                  {errores.direccion && <p role="alert" className="text-xs text-red-600 mt-1">{errores.direccion}</p>}
+                </div>
+              )}
+            </div>
+            {modo === "recojo" && <p className="text-xs text-zinc-500 bg-zinc-50 border rounded-xl p-2.5">Recoges en el local. Te avisamos por WhatsApp cuando esté listo.</p>}
             {carrito.length === 0 ? <p className="text-sm text-zinc-400 text-center py-6 border-2 border-dashed rounded-2xl">Carrito vacío, toca un producto</p> : (
               <div className="space-y-2 max-h-64 overflow-auto">
                 {carrito.map((i) => (
@@ -183,13 +229,15 @@ export default function LlevarPage() {
                       <Button size="sm" variant="outline" onClick={() => updateQty(i.productoId, i.cantidad - 1)}>-</Button>
                       <span className="w-6 text-center text-sm font-semibold tabular-nums">{i.cantidad}</span>
                       <Button size="sm" variant="outline" onClick={() => updateQty(i.productoId, i.cantidad + 1)}>+</Button>
+                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-600" aria-label={`Quitar ${i.nombre}`} onClick={() => updateQty(i.productoId, 0)}>×</Button>
                     </div>
                   </div>
                 ))}
               </div>
             )}
+            {carrito.length > 0 && <button type="button" className="text-xs font-bold text-zinc-500 hover:text-red-600 underline" onClick={() => setCarrito([])}>Vaciar pedido</button>}
             <div><Label>Notas</Label><Textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Sin cebolla, extra queso..." rows={2} /></div>
-            <div className="bg-[#1d1d1f] text-white rounded-2xl p-3 flex justify-between items-center"><span className="font-medium">Total</span><span className="font-semibold text-[#FF6B00] tabular-nums">{formatCOP(totalCarrito)}</span></div>
+            <div className="bg-[#1d1d1f] text-white rounded-2xl p-3 flex justify-between items-center"><span className="font-medium">Total · {carrito.reduce((a, i) => a + i.cantidad, 0)} ítems</span><span className="font-semibold text-[#FF6B00] tabular-nums">{formatCOP(totalCarrito)}</span></div>
             <Button className="w-full bg-[#25D366] hover:brightness-95 text-white" size="lg" onClick={handlePedir} disabled={carrito.length === 0 || !isOpen || enviando}>
               {enviando ? "Enviando..." : isOpen ? "Pedir por WhatsApp" : "Cerrado ahora"}
             </Button>
@@ -198,7 +246,18 @@ export default function LlevarPage() {
         </Card>
       </main>
 
-      <footer className="p-6 text-center text-xs tracking-wide text-zinc-500">Gigi Papas Comidas Rápidas · Para llevar</footer>
+      <footer className="p-6 pb-28 lg:pb-6 text-center text-xs tracking-wide text-zinc-500">Gigi Papas Comidas Rápidas · Para llevar</footer>
+      {carrito.length > 0 && (
+        <div className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-black/95 backdrop-blur text-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3 shadow-[0_-4px_16px_rgba(0,0,0,0.25)]">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] text-white/60 tabular-nums">{carrito.reduce((a, i) => a + i.cantidad, 0)} ítems</p>
+            <p className="font-black text-[#FF6B00] tabular-nums truncate">{formatCOP(totalCarrito)}</p>
+          </div>
+          <button type="button" onClick={() => document.getElementById("llevar-datos")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="shrink-0 min-h-[44px] bg-[#25D366] hover:brightness-95 text-white px-5 py-2.5 rounded-full font-black text-sm active:scale-[0.98] transition">
+            Ver mi pedido
+          </button>
+        </div>
+      )}
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title="Revisa tu pedido" description={alertMsg ?? ""} />
     </div>
   );

@@ -63,9 +63,9 @@ export default function CajaPage() {
 
   const handlePrepagoTransferencia = async () => {
     if (!selected || selected.estado !== "pendiente") return;
-    // Prepago: a preparación, NO libera mesa. Factura solo si aún no tiene (evita 409 tras devolución)
+    // Prepago: sigue pendiente (visible en cocina y caja), NO libera mesa. Factura solo si aún no tiene (evita 409 tras devolución)
     const r = await avanzarPedido(selected.id, {
-      estado: "en_preparacion",
+      estado: "pendiente",
       medioPago: "transferencia",
       crearFactura: !selected.facturaId,
     });
@@ -79,11 +79,6 @@ export default function CajaPage() {
       const t = ticketsCocina.find((x) => x.id === ticketId);
       if (t) {
         updateTicketCocina(ticketId, { impresoEn: new Date().toISOString(), reimpresiones: t.impresoEn ? t.reimpresiones + 1 : 0 });
-        const ped = pedidos.find((p) => p.id === t.pedidoId);
-        if (ped && ped.estado === "pendiente") {
-          const r = await avanzarPedido(ped.id, { estado: "en_preparacion" });
-          if (!r.ok) setAlertMsg(r.error);
-        }
       }
     }, 100);
   };
@@ -195,7 +190,7 @@ export default function CajaPage() {
                 {selected.medioPago === "transferencia" && selected.facturaId ? (
                   <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-sm">
                     <p className="font-bold text-emerald-800">✅ Prepagado por transferencia</p>
-                    <p className="text-xs text-emerald-700">Factura {facturas.find((f) => f.id === selected.facturaId)?.consecutivo || selected.facturaId} ya generada. No volver a cobrar. Al entregar, cierra a pagado.</p>
+                    <p className="text-xs text-emerald-700">Factura {facturas.find((f) => f.id === selected.facturaId)?.consecutivo || selected.facturaId} ya generada. No volver a cobrar. Al cobrar, se cierra a pagado.</p>
                   </div>
                 ) : (
                   <>
@@ -245,7 +240,7 @@ export default function CajaPage() {
                     <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700" size="lg" onClick={handleCobrar}>Cerrar a pagado (ya prepagado)</Button>
                   ) : selected.estado === "pendiente" ? (
                     <>
-                      <Button className="flex-1" size="lg" variant="outline" onClick={handlePrepagoTransferencia}>Confirmar transferencia → a preparación</Button>
+                      <Button className="flex-1" size="lg" variant="outline" onClick={handlePrepagoTransferencia}>Confirmar transferencia</Button>
                       <Button className="flex-1" size="lg" onClick={handleCobrar}>Cobrar {formatCOP(selected.total)}</Button>
                     </>
                   ) : (

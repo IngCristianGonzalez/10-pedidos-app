@@ -20,7 +20,14 @@ export type Producto = {
   createdAt: string;
 };
 
-export type EstadoPedido = "pendiente" | "en_preparacion" | "listo" | "entregado" | "pagado" | "cancelado";
+// Sin estados de preparación: al crear va directo a cocina (ticket) y a caja (pendiente).
+// Solo se cierra a pagado (cobra) o cancelado.
+export type EstadoPedido = "pendiente" | "pagado" | "cancelado";
+
+/** Pedidos viejos guardados con estados anteriores (en_preparacion/listo/entregado) se ven como pendientes. */
+export function normalizarEstadoPedido(estado: unknown): EstadoPedido {
+  return estado === "pagado" || estado === "cancelado" ? estado : "pendiente";
+}
 
 export type MedioPago = "efectivo" | "transferencia" | null;
 
@@ -96,9 +103,6 @@ export const ROLES_LABEL: Record<Rol, string> = {
 
 export const ESTADOS_LABEL: Record<EstadoPedido, string> = {
   pendiente: "Pendiente",
-  en_preparacion: "En preparación",
-  listo: "Listo",
-  entregado: "Entregado",
   pagado: "Pagado",
   cancelado: "Cancelado",
 };
@@ -117,9 +121,6 @@ export const ESTADOS_MESA_COLOR: Record<EstadoMesa, string> = {
 
 export const ESTADOS_COLOR: Record<EstadoPedido, string> = {
   pendiente: "bg-yellow-100 text-yellow-800 border-yellow-300",
-  en_preparacion: "bg-orange-100 text-orange-800 border-orange-300",
-  listo: "bg-green-100 text-green-800 border-green-300",
-  entregado: "bg-blue-100 text-blue-800 border-blue-300",
   pagado: "bg-emerald-100 text-emerald-800 border-emerald-300",
   cancelado: "bg-red-100 text-red-800 border-red-300",
 };

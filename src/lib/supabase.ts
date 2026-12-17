@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { Producto, Mesa, Pedido, TicketCocina, Factura } from "@/types";
+import { normalizarEstadoPedido, type Producto, type Mesa, type Pedido, type TicketCocina, type Factura } from "@/types";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -106,7 +106,7 @@ export function mapPedido(row: PedidoRow): Pedido {
     mesa: row.mesa,
     mesaId: row.mesa_id,
     items: (row.items as Pedido["items"]) ?? [],
-    estado: row.estado as Pedido["estado"],
+    estado: normalizarEstadoPedido(row.estado),
     total: row.total,
     notas: row.notas ?? "",
     medioPago: (row.medio_pago as Pedido["medioPago"]) ?? null,

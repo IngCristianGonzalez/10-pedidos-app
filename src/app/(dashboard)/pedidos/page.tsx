@@ -104,10 +104,7 @@ export default function PedidosPage() {
     if (!ticket) { setAlertMsg("Aún no hay ticket de cocina para este pedido. Se genera al crear el pedido."); return; }
     printElement(`print-cocina-${ticket.id}`, paper);
     updateTicketCocina(ticket.id, { impresoEn: new Date().toISOString(), reimpresiones: ticket.impresoEn ? ticket.reimpresiones + 1 : 0 });
-    if (pedido && pedido.estado === "pendiente") {
-      const r = await avanzarPedido(pedidoId, { estado: "en_preparacion" });
-      if (!r.ok) setAlertMsg(r.error);
-    }
+    // Imprimir NO cambia el estado: cocina y caja ya ven el pedido pendiente.
   };
 
   const pedidosFiltrados = useMemo(() => {
@@ -147,7 +144,7 @@ export default function PedidosPage() {
           Solo pendientes
         </label>
         <div className="flex items-center gap-1 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none snap-x">
-          {["todos","pendiente","en_preparacion","listo","entregado","pagado"].map((est) => (
+          {["todos","pendiente","pagado","cancelado"].map((est) => (
             <button key={est} onClick={() => { setFiltroEstado(est); setSoloPendientes(est==="pendiente"); setVerTodos(false); }} className={`snap-start shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border capitalize ${filtroEstado===est ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>{est==="todos" ? "Todos" : ESTADOS_LABEL[est as EstadoPedido]}</button>
           ))}
         </div>
@@ -174,16 +171,8 @@ export default function PedidosPage() {
                 </div>
                 <p className="text-xs text-zinc-600 line-clamp-2">{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(" · ")}</p>
                 <p className="text-[11px] text-zinc-400 truncate">{formatDate(p.createdAt)} · {p.notas || "sin notas"}</p>
-                <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-zinc-100">
-                  {(["pendiente", "en_preparacion", "listo", "entregado"] as EstadoPedido[]).map((est) => {
-                    const isCurrent = p.estado === est;
-                    return (
-                      <button key={est} onClick={() => avanzarPedido(p.id, { estado: est })} disabled={isCurrent} className={`text-[11px] px-2.5 py-1.5 rounded-full border font-bold min-h-[32px] ${isCurrent ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-100"}`}>{ESTADOS_LABEL[est]}</button>
-                    );
-                  })}
-                </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {(p.estado === "en_preparacion" || p.estado === "listo" || p.estado === "entregado") && (
+                  {p.estado === "pendiente" && (
                     <Button size="sm" variant="outline" className="h-8 text-xs border-amber-200 bg-amber-50 hover:bg-amber-100 flex-1 sm:flex-none" onClick={() => { setDevolverPedido(p); setDevolverObs(""); setDevolverSel(new Set(p.items.map((i)=>i.productoId))); }}>Devolver</Button>
                   )}
                   <Button size="sm" variant="outline" className="h-8 text-xs flex-1 sm:flex-none" onClick={() => handlePrintCocina(p.id)}>Imprimir cocina</Button>
@@ -387,11 +376,7 @@ export default function PedidosPage() {
                   const prodNombres = devolverPedido.items.filter((i)=>devolverSel.has(i.productoId)).map((i)=>`${i.cantidad}× ${i.nombre}`).join(", ");
                   const baseObs = devolverObs.trim();
                   const nota = ` [Devolución: ${prodNombres}${baseObs ? ` | Obs: ${baseObs}` : ""}]`;
-                  // destino según estado actual
-                  let target: EstadoPedido = "pendiente";
-                  if (devolverPedido.estado === "listo") target = "en_preparacion";
-                  else if (devolverPedido.estado === "entregado") target = "en_preparacion";
-                  else if (devolverPedido.estado === "en_preparacion") target = "pendiente";
+                  const target: EstadoPedido = "pendiente"; // sigue pendiente: cocina/caja lo siguen viendo
                   const r = await avanzarPedido(devolverPedido.id, { estado: target, notaRef: nota });
                   if (!r.ok) { setAlertMsg(r.error); return; }
                   setDevolverPedido(null);

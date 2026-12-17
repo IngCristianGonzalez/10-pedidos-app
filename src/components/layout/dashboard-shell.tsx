@@ -69,7 +69,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       if (!prev && p.estado === "pendiente") msg = `Pedido pendiente... mesa ${p.mesa}`;
       else if (prev && prev !== p.estado) {
         if (p.estado === "pendiente") msg = `Pedido pendiente... mesa ${p.mesa}`;
-        else if (p.estado === "listo") msg = `Pedido listo... mesa ${p.mesa}, ... saliendo de cocina`;
       }
       if (msg) {
         hablar(msg);
@@ -79,7 +78,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         try {
           const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
           const o = ctx.createOscillator(); const g = ctx.createGain();
-          o.type = "sine"; o.frequency.value = p.estado === "listo" ? 880 : 660;
+          o.type = "sine"; o.frequency.value = 660;
           o.connect(g); g.connect(ctx.destination);
           g.gain.value = 0.12; o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 220);
         } catch {}

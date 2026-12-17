@@ -15,8 +15,9 @@ export function PasswordInput(props: React.InputHTMLAttributes<HTMLInputElement>
         type="button"
         onClick={() => setShow((v) => !v)}
         aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}
+        aria-pressed={show}
         title={show ? "Ocultar contraseña" : "Mostrar contraseña"}
-        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
+        className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
       >
         {show ? (
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -41,6 +42,6 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} className={`w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#FF6B00]/30 focus:border-[#FF6B00] ${props.className || ""}`} />;
 }
-export function Label({ children }: { children: React.ReactNode }) {
-  return <label className="text-sm font-medium text-zinc-700">{children}</label>;
+export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
+  return <label htmlFor={htmlFor} className="text-sm font-medium text-zinc-700">{children}</label>;
 }

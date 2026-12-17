@@ -15,7 +15,7 @@ import type { EstadoPedido, MedioPago } from "@/types";
 
 const BodySchema = z.object({
   id: z.string().min(1),
-  estado: z.enum(["pendiente", "en_preparacion", "listo", "entregado", "pagado", "cancelado"]),
+  estado: z.enum(["pendiente", "pagado", "cancelado"]),
   medioPago: z.enum(["efectivo", "transferencia"]).nullable().optional(),
   notaRef: z.string().max(200).optional().default(""),
   crearFactura: z.boolean().optional().default(false),
@@ -55,7 +55,7 @@ export async function PATCH(req: Request) {
     // Nunca se confía en totales o consecutivos enviados por el cliente.
     let factura: FacturaRow | null = null;
     if (parsed.crearFactura) {
-      const esPrepago = next === "en_preparacion" && medioPago === "transferencia";
+      const esPrepago = next === "pendiente" && medioPago === "transferencia"; // prepago: sigue pendiente, solo registra pago+factura
       const esCobroFinal = next === "pagado";
       if (!esPrepago && !esCobroFinal) {
         return NextResponse.json({ ok: false, error: "Factura auto solo para prepago o cobro final" }, { status: 422 });

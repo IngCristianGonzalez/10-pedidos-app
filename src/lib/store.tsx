@@ -1,6 +1,6 @@
 "use client";
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { Producto, Pedido, DetallePedido, Mesa, TicketCocina, Factura, EstadoPedido, MedioPago } from "@/types";
+import { Producto, Pedido, DetallePedido, Mesa, TicketCocina, Factura, EstadoPedido, MedioPago, normalizarEstadoPedido } from "@/types";
 import { PRODUCTOS_MOCK, PEDIDOS_MOCK, MESAS_MOCK } from "./mock-data";
 import {
   getSupabase,
@@ -161,7 +161,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const st = localStorage.getItem(STORAGE_TICKETS);
         const sf = localStorage.getItem(STORAGE_FACTURAS);
         if (sp) setProductos(JSON.parse(sp));
-        if (sd) setPedidos(JSON.parse(sd));
+        if (sd) setPedidos((JSON.parse(sd) as Pedido[]).map((p) => ({ ...p, estado: normalizarEstadoPedido(p.estado) }))); // pedidos viejos con estados de preparación -> pendiente
         if (sm) setMesas(JSON.parse(sm));
         if (st) setTicketsCocina(JSON.parse(st));
         if (sf) setFacturas(JSON.parse(sf));
