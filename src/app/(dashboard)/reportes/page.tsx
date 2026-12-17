@@ -29,7 +29,6 @@ export default function ReportesPage() {
   const ventas = pagados.reduce((a, p) => a + p.total, 0);
   const porMedio = (medio: string) => pagados.filter((p) => p.medioPago === medio).reduce((a, p) => a + p.total, 0);
   const efectivo = porMedio("efectivo");
-  const transferencia = porMedio("transferencia");
   const ticketPromedio = pagados.length ? Math.round(ventas / pagados.length) : 0;
 
   const topProductos = useMemo(() => {
@@ -98,7 +97,7 @@ export default function ReportesPage() {
       </div>
 
       {/* KPIs - colorimetría e-brisk: blanco + borde sutil, acento solo en borde superior */}
-      <div className="grid md:grid-cols-4 gap-3">
+      <div className="grid md:grid-cols-3 gap-3">
         <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef", borderTop: "3px solid #FF6B00" }}>
           <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>Ventas {filtro}</p>
           <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#143B5E" }}>{formatCOP(ventas)}</p>
@@ -108,11 +107,6 @@ export default function ReportesPage() {
           <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>Efectivo</p>
           <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#1b2530" }}>{formatCOP(efectivo)}</p>
           <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.filter(p=>p.medioPago==="efectivo").length} pagos</p>
-        </div>
-        <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef", borderTop: "3px solid #1e6395" }}>
-          <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>Transferencia</p>
-          <p className="text-xl font-bold mt-1 tabular-nums" style={{ color: "#1b2530" }}>{formatCOP(transferencia)}</p>
-          <p className="text-xs mt-1" style={{ color: "#45556c" }}>{pagados.filter(p=>p.medioPago==="transferencia").length} pagos</p>
         </div>
         <div className="rounded-xl bg-white border p-4 shadow-sm" style={{ borderColor: "#e3e8ef", borderTop: "3px solid #FF6B00" }}>
           <p className="text-xs font-semibold tracking-wide" style={{ color: "#75818c" }}>Facturas</p>
@@ -203,7 +197,6 @@ export default function ReportesPage() {
             <div className="mt-3 space-y-2 text-sm">
               <div className="flex justify-between"><span style={{ color: "#45556c" }}>Ventas brutas</span><span className="font-semibold tabular-nums" style={{ color: "#143B5E" }}>{formatCOP(ventas)}</span></div>
               <div className="flex justify-between"><span style={{ color: "#45556c" }}>Efectivo</span><span className="tabular-nums" style={{ color: "#1b2530" }}>{formatCOP(efectivo)}</span></div>
-              <div className="flex justify-between"><span style={{ color: "#45556c" }}>Transferencia</span><span className="tabular-nums" style={{ color: "#1b2530" }}>{formatCOP(transferencia)}</span></div>
               <div className="border-t pt-3 flex justify-between text-base" style={{ borderColor: "#e3e8ef" }}><span className="font-semibold" style={{ color: "#143B5E" }}>Neto caja</span><span className="font-bold tabular-nums text-lg" style={{ color: "#FF6B00" }}>{formatCOP(ventas)}</span></div>
               <div className="flex justify-between text-xs" style={{ color: "#75818c" }}><span>Facturas</span><span>{facturasFiltradas.length} · {formatCOP(totalFacturas)}</span></div>
             </div>

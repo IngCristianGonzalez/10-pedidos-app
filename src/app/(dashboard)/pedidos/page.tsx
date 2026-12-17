@@ -172,7 +172,6 @@ export default function PedidosPage() {
                   <Badge className={`${ESTADOS_COLOR[p.estado]} text-[11px]`}>{ESTADOS_LABEL[p.estado]}</Badge>
                   <span className={`text-xs px-2 py-0.5 rounded-full ${p.mesa === "LLEVAR" ? "bg-[#25D366] text-white" : "bg-zinc-900 text-white"}`}>{p.mesa === "LLEVAR" ? "Para llevar" : `Mesa ${p.mesa}`}</span>
                   <span className="text-xs font-bold text-[#FF6B00]">{formatCOP(p.total)}</span>
-                  {p.medioPago === "transferencia" && <span className="text-[10px] bg-blue-100 border border-blue-200 text-blue-700 px-1.5 py-0.5 rounded-full font-bold">Transferencia</span>}
                   {p.esQr && <span className="text-[10px] bg-purple-100 border border-purple-200 text-purple-700 px-1.5 py-0.5 rounded-full font-bold">QR</span>}
                 </div>
                 <p className="text-xs text-zinc-600 line-clamp-2">{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(" · ")}</p>

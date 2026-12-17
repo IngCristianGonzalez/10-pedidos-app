@@ -1,16 +1,15 @@
 "use client";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useStore, calcTotal } from "@/lib/store";
 import { formatCOP } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Textarea, Label, Input } from "@/components/ui/input";
+import { Textarea, Label } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { DetallePedido, ESTADOS_COLOR, ESTADOS_LABEL, CategoriaProducto } from "@/types";
 import { AlertModal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
-import { QRCodeSVG } from "qrcode.react";
 import { HorarioBanner } from "@/components/horario-banner";
 import { useHorario } from "@/lib/horario";
 import { useNegocioConfig } from "@/lib/transferencia";
@@ -19,27 +18,15 @@ import { whatsappPedidoUrl } from "@/lib/whatsapp";
 export default function MesaPublicPage() {
   const params = useParams<{ mesaId: string }>();
   const idOrNumero = decodeURIComponent(params.mesaId || "");
-  const { mesas, productos, pedidos, crearPedido, avanzarPedido } = useStore();
+  const { mesas, productos, pedidos, crearPedido } = useStore();
   const { isOpen } = useHorario();
   const [carrito, setCarrito] = useState<DetallePedido[]>([]);
   const [notas, setNotas] = useState("");
   const [ok, setOk] = useState<string | null>(null);
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [catActiva, setCatActiva] = useState<string>("todas");
-  const [showPago, setShowPago] = useState(false);
-  const [referencia, setReferencia] = useState("");
   const [enviando, setEnviando] = useState(false);
   const { datos: datosTransf } = useNegocioConfig();
-  // QR dinámico Nequi (requiere NEXT_PUBLIC_NEQUI_DYNAMIC_QR=1 + credenciales server)
-  const NEQUI_DINAMICO = process.env.NEXT_PUBLIC_NEQUI_DYNAMIC_QR === "1";
-  const [modoManual, setModoManual] = useState(false);
-  const [qrDyn, setQrDyn] = useState<{ qrValue: string; transactionId: string } | null>(null);
-  const [qrStaticOk, setQrStaticOk] = useState(true);
-  const [qrEstado, setQrEstado] = useState<"idle" | "generando" | "pendiente" | "aprobado" | "expirado" | "rechazado" | "fallido" | "error">("idle");
-  const [qrError, setQrError] = useState<string | null>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stopPoll = () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
-  useEffect(() => stopPoll, []);
   const mesa = mesas.find((m) => m.numero === idOrNumero || m.id === idOrNumero);
   const pedidosMesa = mesa ? pedidos.filter((p) => p.mesa === mesa.numero || p.mesaId === mesa.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : [];
   const pedidoActivo = pedidosMesa.find((p) => !["pagado", "cancelado"].includes(p.estado));
@@ -69,74 +56,6 @@ export default function MesaPublicPage() {
     setCarrito([]);
     setNotas("");
     setOk(r.pedidoId);
-  };
-
-  const finalizarPrepago = async (notaRef: string) => {
-    if (!pedidoActivo || pedidoActivo.estado !== "pendiente") return;
-    stopPoll();
-    const r = await avanzarPedido(pedidoActivo.id, {
-      estado: "pendiente", // prepago: sigue pendiente en cocina/caja, solo registra pago+factura
-      medioPago: "transferencia",
-      notaRef,
-      crearFactura: !pedidoActivo.facturaId,
-    });
-    if (!r.ok) { setAlertMsg(r.error); return; }
-    setShowPago(false);
-    setReferencia("");
-    setQrDyn(null);
-    setQrEstado("idle");
-    setModoManual(false);
-    setOk(`¡Pago registrado! ${pedidoActivo.id} ya quedó en cocina.`);
-  };
-
-  const handlePagarTransferencia = () => {
-    const notaRef = referencia.trim() ? ` | Ref transferencia: ${referencia.trim()}` : " | Pagado por transferencia (QR)";
-    finalizarPrepago(notaRef);
-  };
-
-  const generarQRDinamico = async () => {
-    if (!pedidoActivo || pedidoActivo.estado !== "pendiente") return;
-    stopPoll();
-    setQrError(null);
-    setQrEstado("generando");
-    try {
-      const res = await fetch("/api/pagos/nequi/qr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pedidoId: pedidoActivo.id, valor: pedidoActivo.total }),
-      });
-      const json = await res.json();
-      if (!json.ok) {
-        if (json.error === "no_configurado") { setModoManual(true); setQrEstado("idle"); return; }
-        throw new Error(json.error || "No se pudo generar el QR");
-      }
-      setQrDyn(json.data);
-      setQrEstado("pendiente");
-      let intentos = 0;
-      pollRef.current = setInterval(async () => {
-        intentos += 1;
-        try {
-          const r = await fetch(`/api/pagos/nequi/estado?qrValue=${encodeURIComponent(json.data.qrValue)}`);
-          const j = await r.json();
-          if (j.ok && j.data?.estado === "aprobado") {
-            finalizarPrepago(` | Nequi QR ${json.data.transactionId}`);
-            return;
-          }
-          if (j.ok && ["expirado", "rechazado", "fallido"].includes(j.data?.estado)) {
-            stopPoll();
-            setQrEstado(j.data.estado);
-            return;
-          }
-        } catch { /* reintenta en el siguiente ciclo */ }
-        if (intentos >= 100) {
-          stopPoll();
-          setQrError("Seguimos esperando confirmación. Si ya pagaste, avisa en caja con tu comprobante.");
-        }
-      }, 5000);
-    } catch (e) {
-      setQrEstado("error");
-      setQrError((e as Error).message || "Error generando el QR");
-    }
   };
 
   if (!mesa) {
@@ -179,7 +98,7 @@ export default function MesaPublicPage() {
       {ok && (() => {
         const ultimo = pedidos.find((p) => p.id === ok);
         const waUrl = ultimo ? whatsappPedidoUrl({
-          numero: datosTransf.whatsapp || datosTransf.nequi,
+          numero: datosTransf.whatsapp,
           pedidoId: ultimo.id,
           mesa: mesa?.numero,
           items: ultimo.items,
@@ -224,7 +143,7 @@ export default function MesaPublicPage() {
               </div>
               <a
                 href={whatsappPedidoUrl({
-                  numero: datosTransf.whatsapp || datosTransf.nequi,
+                  numero: datosTransf.whatsapp,
                   pedidoId: pedidoActivo.id,
                   mesa: mesa?.numero,
                   items: pedidoActivo.items,
@@ -237,107 +156,7 @@ export default function MesaPublicPage() {
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.5 0 1.47 1.07 2.9 1.22 3.1.15.2 2.1 3.2 5.1 4.49.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35zM12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.9-9.88a9.83 9.83 0 0 1 9.88 9.89c0 5.45-4.44 9.88-9.89 9.88zm8.42-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.9 11.9 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.9 0-3.18-1.24-6.16-3.47-8.41z" /></svg>
                 Enviar pedido por WhatsApp
               </a>
-              {pedidoActivo.medioPago === "transferencia" && pedidoActivo.facturaId && (
-                <div className="mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-sm text-emerald-800">
-                  Pagado por transferencia — tu pedido ya está en cocina.
-                </div>
-              )}
-              {pedidoActivo.estado === "pendiente" && (
-                <div className="mt-3">
-                  {!showPago ? (
-                    <Button className="w-full" variant="outline" onClick={() => { setShowPago(true); setModoManual(false); setQrStaticOk(true); }}>
-                      💳 Pagar por transferencia ({formatCOP(pedidoActivo.total)})
-                    </Button>
-                  ) : NEQUI_DINAMICO && !modoManual ? (
-                    <div className="bg-white border border-purple-200 rounded-xl p-3 space-y-2 text-center">
-                      <p className="font-bold text-sm">Pagar con Nequi <span className="text-xs font-normal text-zinc-500">QR con valor exacto</span></p>
-                      {qrEstado === "idle" && (
-                        <>
-                          <p className="text-sm font-bold">Total: {formatCOP(pedidoActivo.total)}</p>
-                          <Button className="w-full" onClick={generarQRDinamico}>Generar QR Nequi</Button>
-                          <button className="text-xs text-zinc-500 underline" onClick={() => setModoManual(true)}>Prefiero transferir manual al {datosTransf.nequi}</button>
-                        </>
-                      )}
-                      {qrEstado === "generando" && <p className="text-sm text-zinc-500 py-4">Generando tu QR…</p>}
-                      {qrEstado === "pendiente" && qrDyn && (
-                        <>
-                          <div className="flex justify-center bg-white p-2">
-                            <QRCodeSVG value={qrDyn.qrValue} size={200} level="M" />
-                          </div>
-                          <p className="text-sm font-bold">{formatCOP(pedidoActivo.total)}</p>
-                          <p className="text-xs text-zinc-600">Escanea con tu app Nequi y confirma. Detectamos el pago solo ⏳</p>
-                          {qrError && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">{qrError}</p>}
-                          <Button variant="ghost" size="sm" onClick={() => { stopPoll(); setQrDyn(null); setQrEstado("idle"); }}>Cancelar</Button>
-                        </>
-                      )}
-                      {(qrEstado === "expirado" || qrEstado === "rechazado" || qrEstado === "fallido") && (
-                        <>
-                          <p className="text-sm font-bold text-red-700">
-                            {qrEstado === "expirado" ? "El QR venció (45 min)." : qrEstado === "rechazado" ? "El pago fue rechazado en Nequi." : "El pago falló."}
-                          </p>
-                          <Button className="w-full" onClick={generarQRDinamico}>Generar otro QR</Button>
-                          <button className="text-xs text-zinc-500 underline" onClick={() => setModoManual(true)}>O transferir manual</button>
-                        </>
-                      )}
-                      {qrEstado === "error" && (
-                        <>
-                          <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">{qrError || "Error con Nequi"}</p>
-                          <Button className="w-full" onClick={generarQRDinamico}>Reintentar</Button>
-                          <button className="text-xs text-zinc-500 underline" onClick={() => setModoManual(true)}>O transferir manual al {datosTransf.nequi}</button>
-                        </>
-                      )}
-                      <div className="flex justify-end">
-                        <Button variant="ghost" size="sm" onClick={() => { stopPoll(); setShowPago(false); setQrDyn(null); setQrEstado("idle"); }}>Cerrar</Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="bg-white border border-blue-200 rounded-xl p-3 space-y-2">
-                      <p className="font-bold text-sm">Transferencia {datosTransf.titular}</p>
-                      {datosTransf.qrImage && qrStaticOk ? (
-                        <div className="flex justify-center">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={datosTransf.qrImage}
-                            alt="QR Nequi Gigi Papas"
-                            className="w-48 h-48 object-contain rounded-xl border bg-white"
-                            onError={() => setQrStaticOk(false)}
-                          />
-                        </div>
-                      ) : (
-                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-800">
-                          📷 QR en camino — mientras tanto transfiere al Nequi <b>{datosTransf.nequi}</b> el valor exacto.
-                        </div>
-                      )}
-                      <p className="text-xs text-center text-zinc-500">Escanea para pagar {formatCOP(pedidoActivo.total)}</p>
-                      <div className="grid sm:grid-cols-2 gap-2 text-sm">
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-2">
-                          <p className="text-xs text-zinc-500">Nequi</p>
-                          <p className="font-black">{datosTransf.nequi}</p>
-                        </div>
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-2">
-                          <p className="text-xs text-zinc-500">Bancolombia</p>
-                          <p className="font-black text-xs">{datosTransf.bancolombia}</p>
-                        </div>
-                      </div>
-                      <p className="text-xs text-zinc-600">{datosTransf.mensaje}</p>
-                      <p className="text-sm font-bold">Total a transferir: {formatCOP(pedidoActivo.total)}</p>
-                      <div>
-                        <Label>Referencia / últimos dígitos (opcional)</Label>
-                        <Input value={referencia} onChange={(e) => setReferencia(e.target.value)} placeholder="Ej: 1234 o comprobante #..." />
-                      </div>
-                      <div className="flex gap-2">
-                        <Button className="flex-1" onClick={handlePagarTransferencia}>Ya pagué, enviar a cocina</Button>
-                        <Button variant="ghost" onClick={() => setShowPago(false)}>Cerrar</Button>
-                      </div>
-                      {NEQUI_DINAMICO && (
-                        <button className="text-xs text-purple-700 underline w-full text-center" onClick={() => setModoManual(false)}>
-                          Volver al QR Nequi con valor exacto
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+              <p className="mt-2 text-xs font-bold text-zinc-600 bg-zinc-50 border rounded-xl p-2.5">Pago en efectivo en caja al terminar tu pedido.</p>
             </CardContent>
           </Card>
         </div>

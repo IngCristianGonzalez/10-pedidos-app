@@ -109,7 +109,7 @@ export function mapPedido(row: PedidoRow): Pedido {
     estado: normalizarEstadoPedido(row.estado),
     total: row.total,
     notas: row.notas ?? "",
-    medioPago: (row.medio_pago as Pedido["medioPago"]) ?? null,
+    medioPago: row.medio_pago === "efectivo" ? "efectivo" : null, // pedidos viejos con transferencia -> sin método (se cobra en efectivo)
     creadoPor: row.creado_por ?? "",
     esQr: Boolean(row.es_qr),
     ticketCocinaId: row.ticket_cocina_id,

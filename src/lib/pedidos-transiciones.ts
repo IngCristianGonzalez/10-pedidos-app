@@ -1,8 +1,7 @@
 import type { EstadoPedido } from "@/types";
 
-// Sin estados de preparación: pendiente se cierra directo a pagado (caja cobra)
-// o cancelado. pendiente -> pendiente solo para prepago por transferencia
-// (registra medioPago/factura sin cambiar el estado visible en cocina/caja).
+// Sin estados de preparación: pendiente se cierra directo a pagado (caja cobra en efectivo)
+// o cancelado. pendiente -> pendiente solo para agregar notas (devolución) sin cambiar el estado.
 const TRANSICIONES: Record<EstadoPedido, EstadoPedido[]> = {
   pendiente: ["pendiente", "pagado", "cancelado"],
   pagado: [],

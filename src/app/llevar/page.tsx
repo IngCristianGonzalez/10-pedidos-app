@@ -87,7 +87,7 @@ export default function LlevarPage() {
     }
     // 2) Arma el mensaje de WhatsApp con TODO el pedido y lo abre
     const wa = whatsappPedidoUrl({
-      numero: datosTransf.whatsapp || datosTransf.nequi,
+      numero: datosTransf.whatsapp,
       pedidoId: pedidoId ?? undefined,
       nombre: nombre.trim(),
       telefono: telefono.trim() || undefined,

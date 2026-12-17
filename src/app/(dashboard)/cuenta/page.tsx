@@ -8,7 +8,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { AlertModal } from "@/components/ui/modal";
 import { useHorario, DIAS } from "@/lib/horario";
 import { Textarea } from "@/components/ui/input";
-import { useNegocioConfig, subirQRNegocio } from "@/lib/transferencia";
+import { useNegocioConfig } from "@/lib/transferencia";
 
 export default function CuentaPage() {
   const { user, changePassword, is2FAEnabled, get2FASecret, setup2FA, confirm2FA, disable2FA } = useAuth();
@@ -75,23 +75,6 @@ export default function CuentaPage() {
   useEffect(() => { setLocalHorarios(horario.horarios); }, [horario.horarios]);
 
   const { datos: datosT, setDatos: setDatosT, guardar: guardarNegocio } = useNegocioConfig();
-  const [subiendoQR, setSubiendoQR] = useState(false);
-
-  const handleSubirQR = async (f: File) => {
-    setSubiendoQR(true);
-    try {
-      const url = await subirQRNegocio(f);
-      const next = { ...datosT, qrImage: url };
-      setDatosT(next);
-      await guardarNegocio(next);
-      setMsg({ title: "QR publicado", desc: "La imagen ya quedó visible para todos los clientes que paguen por transferencia." });
-    } catch (e) {
-      setMsg({ title: "No se pudo subir el QR", desc: (e as Error).message || "Intenta de nuevo" });
-    } finally {
-      setSubiendoQR(false);
-    }
-  };
-
   if (!user) return <p className="p-8 text-center">Cargando...</p>;
 
   const otpauth = secret ? `otpauth://totp/GigiPapas:${user.email}?secret=${secret}&issuer=GigiPapas` : "";
@@ -267,67 +250,17 @@ export default function CuentaPage() {
       )}
 
       {user.rol === "admin" && (
-        <Card className="border-blue-200 bg-blue-50/30">
+        <Card className="border-[#25D366]/40 bg-[#25D366]/5">
           <CardHeader>
-            <p className="font-black">💳 Datos transferencia</p>
-            <p className="text-sm text-zinc-500">Se muestran al cliente en el QR cuando paga por transferencia.</p>
+            <p className="font-black">WhatsApp que recibe pedidos</p>
+            <p className="text-sm text-zinc-500">A este número llegan los pedidos para llevar y de mesa. El pago es siempre en efectivo (en caja o contraentrega).</p>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
-              <Label>Titular</Label>
-              <Input value={datosT.titular} onChange={(e) => setDatosT({ ...datosT, titular: e.target.value })} />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label>Nequi</Label>
-                <Input value={datosT.nequi} onChange={(e) => setDatosT({ ...datosT, nequi: e.target.value })} />
-              </div>
-              <div>
-                <Label>Bancolombia</Label>
-                <Input value={datosT.bancolombia} onChange={(e) => setDatosT({ ...datosT, bancolombia: e.target.value })} />
-              </div>
-            </div>
-            <div>
-              <Label>QR Nequi del negocio</Label>
-              {datosT.qrImage ? (
-                <div className="flex justify-center py-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={datosT.qrImage}
-                    alt="QR Nequi actual"
-                    className="w-40 h-40 object-contain rounded-xl border bg-white"
-                    onError={(e) => { e.currentTarget.style.display = "none"; }}
-                  />
-                </div>
-              ) : (
-                <p className="text-xs text-center text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 my-1">Sin QR publicado — súbelo aquí y todos los clientes lo verán.</p>
-              )}
-              <Input
-                type="file"
-                accept="image/*"
-                disabled={subiendoQR}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  handleSubirQR(f);
-                  e.target.value = "";
-                }}
-              />
-              <p className="text-xs text-zinc-400 mt-1">{subiendoQR ? "Subiendo QR…" : "Sube la imagen del QR de Nequi. Se publica al instante para todos los clientes."}</p>
-              {datosT.qrImage && (
-                <Button variant="ghost" size="sm" className="mt-1 text-red-600" onClick={async () => { const next = { ...datosT, qrImage: "" }; setDatosT(next); await guardarNegocio(next); }}>Quitar QR publicado</Button>
-              )}
-            </div>
-            <div>
               <Label>WhatsApp que recibe pedidos (llevar + mesas)</Label>
               <Input value={datosT.whatsapp} onChange={(e) => setDatosT({ ...datosT, whatsapp: e.target.value.replace(/\D/g, "") })} placeholder="3001234567" inputMode="tel" />
-              <p className="text-xs text-zinc-400 mt-1">A este número llega el mensaje de WhatsApp con todo el pedido. Si lo dejas vacío se usa el Nequi.</p>
             </div>
-            <div>
-              <Label>Mensaje al cliente</Label>
-              <Textarea value={datosT.mensaje} onChange={(e) => setDatosT({ ...datosT, mensaje: e.target.value })} rows={2} />
-            </div>
-            <Button onClick={async () => { await guardarNegocio(datosT); setMsg({ title: "Datos guardados", desc: "Los clientes verán estos datos al pagar por transferencia." }); }} className="w-full">Guardar datos transferencia</Button>
+            <Button onClick={async () => { await guardarNegocio(datosT); setMsg({ title: "Datos guardados", desc: "Este WhatsApp recibirá los pedidos para llevar y de mesa." }); }} className="w-full">Guardar WhatsApp</Button>
           </CardContent>
         </Card>
       )}

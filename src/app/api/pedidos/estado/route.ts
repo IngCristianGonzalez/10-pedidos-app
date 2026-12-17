@@ -16,7 +16,7 @@ import type { EstadoPedido, MedioPago } from "@/types";
 const BodySchema = z.object({
   id: z.string().min(1),
   estado: z.enum(["pendiente", "pagado", "cancelado"]),
-  medioPago: z.enum(["efectivo", "transferencia"]).nullable().optional(),
+  medioPago: z.enum(["efectivo"]).nullable().optional(),
   notaRef: z.string().max(200).optional().default(""),
   crearFactura: z.boolean().optional().default(false),
 });
@@ -46,19 +46,17 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ ok: false, error: `Transición ${prev.estado} → ${next} no permitida` }, { status: 422 });
     }
 
-    const medioPago = (parsed.medioPago !== undefined ? parsed.medioPago : prev.medioPago) as MedioPago;
+    const medioPago = ((next === "pagado" ? "efectivo" : parsed.medioPago !== undefined ? parsed.medioPago : prev.medioPago) ?? null) as MedioPago;
     const now = new Date().toISOString();
     const update: Record<string, unknown> = { estado: next, medio_pago: medioPago, updated_at: now };
     if (parsed.notaRef) update.notas = `${prev.notas || ""}${parsed.notaRef}`.slice(0, 500);
 
-    // Factura generada en servidor: prepago por transferencia o cobro final.
+    // Factura generada en servidor: solo en el cobro final (efectivo).
     // Nunca se confía en totales o consecutivos enviados por el cliente.
     let factura: FacturaRow | null = null;
     if (parsed.crearFactura) {
-      const esPrepago = next === "pendiente" && medioPago === "transferencia"; // prepago: sigue pendiente, solo registra pago+factura
-      const esCobroFinal = next === "pagado";
-      if (!esPrepago && !esCobroFinal) {
-        return NextResponse.json({ ok: false, error: "Factura auto solo para prepago o cobro final" }, { status: 422 });
+      if (next !== "pagado") {
+        return NextResponse.json({ ok: false, error: "Factura auto solo para el cobro final" }, { status: 422 });
       }
       if (prev.facturaId) {
         return NextResponse.json({ ok: false, error: "El pedido ya tiene factura" }, { status: 409 });
@@ -75,7 +73,7 @@ export async function PATCH(req: Request) {
         subtotal,
         ivaIncluido: prev.total - subtotal,
         total: prev.total,
-        medioPago: medioPago ?? "transferencia",
+        medioPago: medioPago ?? "efectivo",
         createdAt: now,
         impreso: false,
       });

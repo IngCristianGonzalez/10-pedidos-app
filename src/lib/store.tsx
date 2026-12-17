@@ -301,7 +301,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Cambia estado con validación en servidor. Si pide factura, el servidor la
-  // genera (prepago transferencia o cobro final) y la devuelve.
+  // genera en el cobro final (efectivo) y la devuelve.
   const avanzarPedido = async (
     id: string,
     opts: { estado: EstadoPedido; medioPago?: MedioPago; notaRef?: string; crearFactura?: boolean }

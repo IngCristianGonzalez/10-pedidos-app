@@ -29,7 +29,7 @@ export function normalizarEstadoPedido(estado: unknown): EstadoPedido {
   return estado === "pagado" || estado === "cancelado" ? estado : "pendiente";
 }
 
-export type MedioPago = "efectivo" | "transferencia" | null;
+export type MedioPago = "efectivo" | null; // único método válido: efectivo
 
 export type DetallePedido = {
   productoId: string;
