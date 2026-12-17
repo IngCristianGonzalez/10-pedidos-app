@@ -30,6 +30,8 @@ export default function PedidosPage() {
   const [soloPendientes, setSoloPendientes] = useState(true);
   const [query, setQuery] = useState("");
   const [confirmPedido, setConfirmPedido] = useState<string | null>(null);
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [creando, setCreando] = useState(false);
@@ -113,6 +115,25 @@ export default function PedidosPage() {
     // Imprimir NO cambia el estado: cocina y caja ya ven el pedido pendiente.
   };
 
+  // --- Selección múltiple: seleccionar todos (visibles) y acción en lote ---
+  const toggleUno = (id: string) =>
+    setSeleccion((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const ticketsDeSeleccion = (ids: Set<string>) =>
+    Array.from(ids).map((id) => {
+      const ped = pedidos.find((x) => x.id === id);
+      return ticketsCocina.find((tk) => tk.pedidoId === id) || (ped?.ticketCocinaId ? ticketsCocina.find((tk) => tk.id === ped.ticketCocinaId) : undefined);
+    }).filter((tk): tk is NonNullable<typeof tk> => Boolean(tk));
+  const handlePrintEnLote = () => {
+    const tks = ticketsDeSeleccion(seleccion);
+    if (tks.length === 0) { setAlertMsg("Los pedidos seleccionados aún no tienen ticket de cocina."); return; }
+    tks.forEach((tk) => updateTicketCocina(tk.id, { impresoEn: new Date().toISOString(), reimpresiones: tk.impresoEn ? tk.reimpresiones + 1 : 0 }));
+    setTimeout(() => printElement("print-cocina-seleccion", paper), 150);
+  };
+  const handleDeleteEnLote = async () => {
+    for (const id of Array.from(seleccion)) await deletePedido(id);
+    setSeleccion(new Set());
+  };
+
   const pedidosFiltrados = useMemo(() => {
     let list = pedidos.filter((p) => {
       if (soloPendientes && p.estado !== "pendiente") return false;
@@ -125,6 +146,18 @@ export default function PedidosPage() {
   }, [pedidos, soloPendientes, filtroEstado, query, verTodos]);
 
   const pendientesCount = pedidos.filter((p) => p.estado === "pendiente").length;
+  const idsVisibles = pedidosFiltrados.map((p) => p.id);
+  const seleccionVisibles = idsVisibles.filter((id) => seleccion.has(id)).length;
+  const todosSeleccionados = idsVisibles.length > 0 && seleccionVisibles === idsVisibles.length;
+  const seleccionExistente = pedidos.filter((p) => seleccion.has(p.id)); // ids que ya no existen se ignoran
+  const ticketsSeleccionados = ticketsDeSeleccion(new Set(seleccionExistente.map((p) => p.id)));
+  const toggleTodos = () =>
+    setSeleccion((prev) => {
+      const n = new Set(prev);
+      if (todosSeleccionados) idsVisibles.forEach((id) => n.delete(id));
+      else idsVisibles.forEach((id) => n.add(id));
+      return n;
+    });
   const totalCarrito = calcTotal(carrito);
 
   return (
@@ -149,12 +182,38 @@ export default function PedidosPage() {
           <input type="checkbox" checked={soloPendientes} onChange={(e) => { setSoloPendientes(e.target.checked); setFiltroEstado(e.target.checked ? "pendiente" : "todos"); setVerTodos(false); }} className="accent-[#FF6B00]" />
           Solo pendientes
         </label>
+        <label className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer select-none ${todosSeleccionados ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>
+          <input
+            type="checkbox"
+            checked={todosSeleccionados}
+            ref={(el) => { if (el) el.indeterminate = !todosSeleccionados && seleccionVisibles > 0; }}
+            onChange={toggleTodos}
+            className="accent-[#FF6B00] h-4 w-4"
+            aria-label="Seleccionar todos los pedidos visibles"
+          />
+          Seleccionar todos{idsVisibles.length > 0 ? ` (${seleccionVisibles}/${idsVisibles.length})` : ""}
+        </label>
         <div className="flex items-center gap-1 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none snap-x">
           {["todos","pendiente","pagado","cancelado"].map((est) => (
             <button key={est} onClick={() => { setFiltroEstado(est); setSoloPendientes(est==="pendiente"); setVerTodos(false); }} className={`snap-start shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border capitalize ${filtroEstado===est ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>{est==="todos" ? "Todos" : ESTADOS_LABEL[est as EstadoPedido]}</button>
           ))}
         </div>
       </div>
+
+      {seleccionExistente.length > 0 && (
+        <div className="sticky top-2 z-20 bg-black text-white rounded-2xl px-3 py-2.5 flex flex-wrap items-center gap-2 shadow-lg" role="toolbar" aria-label="Acciones para pedidos seleccionados">
+          <span className="text-sm font-black tabular-nums">{seleccionExistente.length} seleccionado{seleccionExistente.length !== 1 ? "s" : ""}</span>
+          <Button size="sm" variant="secondary" className="h-9 text-xs font-bold" onClick={handlePrintEnLote}>
+            Imprimir cocina ({ticketsSeleccionados.length})
+          </Button>
+          <Button size="sm" className="h-9 text-xs font-bold bg-red-600 hover:bg-red-700 text-white" onClick={() => setConfirmBulk(true)}>
+            Eliminar ({seleccionExistente.length})
+          </Button>
+          <Button size="sm" variant="ghost" className="h-9 text-xs font-bold text-white/80 hover:text-white hover:bg-white/10" onClick={() => setSeleccion(new Set())}>
+            Limpiar
+          </Button>
+        </div>
+      )}
 
       {/* Lista - sin altura fija, fluye natural en mobile */}
       <Card className="flex flex-col overflow-hidden">
@@ -166,8 +225,11 @@ export default function PedidosPage() {
             </div>
           ) : (
             pedidosFiltrados.map((p) => (
-              <div key={p.id} className="flex flex-col gap-2 border rounded-xl p-3 hover:bg-zinc-50 transition">
+              <div key={p.id} className={`flex flex-col gap-2 border rounded-xl p-3 transition ${seleccion.has(p.id) ? "border-[#FF6B00] bg-orange-50/60" : "hover:bg-zinc-50"}`}>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <label className="flex items-center shrink-0 cursor-pointer" aria-label={`Seleccionar pedido ${p.id}`}>
+                    <input type="checkbox" checked={seleccion.has(p.id)} onChange={() => toggleUno(p.id)} className="h-5 w-5 accent-[#FF6B00] cursor-pointer" />
+                  </label>
                   <p className="font-black text-sm">{p.id}</p>
                   <Badge className={`${ESTADOS_COLOR[p.estado]} text-[11px]`}>{ESTADOS_LABEL[p.estado]}</Badge>
                   <span className={`text-xs px-2 py-0.5 rounded-full ${p.mesa === "LLEVAR" ? "bg-[#25D366] text-white" : "bg-zinc-900 text-white"}`}>{p.mesa === "LLEVAR" ? "Para llevar" : `Mesa ${p.mesa}`}</span>
@@ -331,6 +393,18 @@ export default function PedidosPage() {
         </div>
       )}
 
+      {ticketsSeleccionados.length > 0 && (
+        <div className="hidden">
+          <div id="print-cocina-seleccion">
+            {ticketsSeleccionados.map((tk, i) => (
+              <div key={tk.id} style={{ pageBreakAfter: i < ticketsSeleccionados.length - 1 ? "always" : "auto", breakAfter: i < ticketsSeleccionados.length - 1 ? "page" : "auto" }}>
+                <TicketCocinaPrint ticket={tk} paper={paper} id={`bulk-${tk.id}`} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="hidden">
         {ticketsCocina.map((tk) => (
           <div key={tk.id} id={`print-cocina-${tk.id}`}>
@@ -393,6 +467,7 @@ export default function PedidosPage() {
       )}
 
       <ConfirmModal open={!!confirmPedido} onClose={() => setConfirmPedido(null)} onConfirm={async () => { if (confirmPedido) await deletePedido(confirmPedido); }} title="¿Eliminar pedido?" description="Esta acción eliminará el pedido y no se puede deshacer." />
+      <ConfirmModal open={confirmBulk} onClose={() => setConfirmBulk(false)} onConfirm={handleDeleteEnLote} title={`¿Eliminar ${seleccionExistente.length} pedidos?`} description="Se eliminarán todos los pedidos seleccionados. Esta acción no se puede deshacer." confirmLabel={`Sí, eliminar ${seleccionExistente.length}`} trabajandoLabel="Eliminando..." />
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title="Faltan datos" description={alertMsg ?? ""} />
     </div>
   );
