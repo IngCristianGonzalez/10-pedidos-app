@@ -163,7 +163,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (mesasLoaded) setMesas(mesasLoaded);
           if (pedidosLoaded) setPedidos(pedidosLoaded);
           if (productosRes.data) {
-            if (productosRes.data.length > 0) setProductos(productosRes.data.map((r: unknown) => mapProducto(r as Parameters<typeof mapProducto>[0])));
+            // BD vacía = menú vacío (no resucitar el mock): solo si la consulta no falló
+            if (!productosRes.error) setProductos(productosRes.data.map((r: unknown) => mapProducto(r as Parameters<typeof mapProducto>[0])));
           }
           if (ticketsRes.data) setTicketsCocina(ticketsRes.data.map((r: unknown) => mapTicket(r as Parameters<typeof mapTicket>[0])));
           if (facturasRes.data) setFacturas(facturasRes.data.map((r: unknown) => mapFactura(r as Parameters<typeof mapFactura>[0])));

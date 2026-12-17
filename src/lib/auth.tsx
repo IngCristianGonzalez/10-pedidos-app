@@ -76,6 +76,7 @@ type AuthContextType = {
   logout: () => void;
   isAllowed: (roles: Rol[]) => boolean;
   changePassword: (oldPass: string, newPass: string) => { ok: boolean; error?: string };
+  verifyPassword: (password: string) => boolean;
   is2FAEnabled: (userId?: string) => boolean;
   get2FASecret: (userId?: string) => string | null;
   setup2FA: () => string;
@@ -160,6 +161,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return roles.includes(user.rol);
   };
 
+  const verifyPassword = (password: string) => {
+    if (!user) return false;
+    return password === getPasswordFor(user.email);
+  };
+
   const changePassword = (oldPass: string, newPass: string) => {
     if (!user) return { ok: false, error: "No autenticado" };
     if (newPass.length < 4) return { ok: false, error: "La contraseña debe tener al menos 4 caracteres" };
@@ -202,7 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, pending2FA, login, loginAs, verify2FAAndLogin, logout, isAllowed, changePassword, is2FAEnabled, get2FASecret, setup2FA, confirm2FA, disable2FA }}
+      value={{ user, pending2FA, login, loginAs, verify2FAAndLogin, logout, isAllowed, changePassword, verifyPassword, is2FAEnabled, get2FASecret, setup2FA, confirm2FA, disable2FA }}
     >
       {children}
     </AuthContext.Provider>

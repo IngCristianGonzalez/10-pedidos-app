@@ -5,18 +5,25 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label, PasswordInput } from "@/components/ui/input";
 import { QRCodeSVG } from "qrcode.react";
-import { AlertModal } from "@/components/ui/modal";
+import { AlertModal, Modal } from "@/components/ui/modal";
+import { useStore } from "@/lib/store";
 import { useHorario, DIAS } from "@/lib/horario";
 import { Textarea } from "@/components/ui/input";
 import { useNegocioConfig } from "@/lib/transferencia";
 
 export default function CuentaPage() {
-  const { user, changePassword, is2FAEnabled, get2FASecret, setup2FA, confirm2FA, disable2FA } = useAuth();
+  const { user, changePassword, verifyPassword, is2FAEnabled, get2FASecret, setup2FA, confirm2FA, disable2FA } = useAuth();
+  const { conCarga } = useStore();
   const [oldPass, setOldPass] = useState("");
   const [newPass, setNewPass] = useState("");
   const [confirmPass, setConfirmPass] = useState("");
   const [msg, setMsg] = useState<{ title: string; desc: string } | null>(null);
   const [error, setError] = useState("");
+  // Borrado total (solo admin)
+  const [showBorrar, setShowBorrar] = useState(false);
+  const [passBorrar, setPassBorrar] = useState("");
+  const [errorBorrar, setErrorBorrar] = useState("");
+  const [borrando, setBorrando] = useState(false);
 
   // 2FA
   const [secret, setSecret] = useState<string | null>(null);
@@ -36,6 +43,33 @@ export default function CuentaPage() {
       }
     }
   }, [enabled, get2FASecret]);
+
+  const handleBorrarTodo = async () => {
+    setErrorBorrar("");
+    if (!verifyPassword(passBorrar)) { setErrorBorrar("Contraseña incorrecta. Escribe la contraseña actual del administrador."); return; }
+    setBorrando(true);
+    const r = await conCarga("Borrando todos los datos...", async () => {
+      try {
+        const res = await fetch("/api/admin/limpiar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: passBorrar, confirmacion: "BORRAR TODO" }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.ok) return { ok: false as const, error: json?.error || `Error ${res.status}` };
+        return { ok: true as const, data: json.data as Record<string, number> };
+      } catch (e) {
+        return { ok: false as const, error: (e as Error).message || "Error de red" };
+      }
+    });
+    setBorrando(false);
+    if (!r.ok) { setErrorBorrar(`No se borraron los datos: ${r.error}`); return; }
+    const c = r.data;
+    setMsg({ title: "Datos eliminados", desc: `Se borraron ${c.pedidos ?? 0} pedidos, ${c.productos ?? 0} productos, ${c.facturas ?? 0} facturas y ${c.tickets_cocina ?? 0} tickets. La app se recargará.` });
+    setShowBorrar(false);
+    setPassBorrar("");
+    setTimeout(() => window.location.reload(), 1200);
+  };
 
   const handleChangePass = (e: React.FormEvent) => {
     e.preventDefault();
@@ -264,6 +298,57 @@ export default function CuentaPage() {
           </CardContent>
         </Card>
       )}
+
+      {user.rol === "admin" && (
+        <Card className="border-red-300 bg-red-50/40">
+          <CardHeader>
+            <p className="font-black text-red-700">Zona de peligro — Borrar todos los datos</p>
+            <p className="text-sm text-zinc-600">Elimina <b>todos los pedidos, productos, facturas y tickets</b> de la base de datos. Las mesas quedan disponibles. Esta acción <b>no se puede deshacer</b>.</p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button
+              className="w-full bg-red-600 hover:bg-red-700 text-white"
+              onClick={() => { setPassBorrar(""); setErrorBorrar(""); setShowBorrar(true); }}
+            >
+              Borrar todos los datos...
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <Modal
+        open={showBorrar}
+        onClose={() => { if (!borrando) setShowBorrar(false); }}
+        title="Borrar todos los datos"
+        description="Se eliminarán todos los pedidos, productos, facturas y tickets de la base de datos. No se puede deshacer. Escribe tu contraseña de administrador para confirmar."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowBorrar(false)} disabled={borrando} className="flex-1 md:flex-none">Cancelar</Button>
+            <Button
+              className="flex-1 md:flex-none bg-red-600 hover:bg-red-700 text-white"
+              disabled={borrando || !passBorrar}
+              onClick={handleBorrarTodo}
+            >
+              {borrando ? "Borrando..." : "Sí, borrar todo"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2">
+          <Label>Contraseña de administrador *</Label>
+          <PasswordInput
+            value={passBorrar}
+            onChange={(e) => { setPassBorrar(e.target.value); setErrorBorrar(""); }}
+            placeholder="Tu contraseña actual"
+            required
+            autoComplete="current-password"
+            autoFocus
+            onKeyDown={(e) => { if (e.key === "Enter" && passBorrar && !borrando) { e.preventDefault(); void handleBorrarTodo(); } }}
+          />
+          {errorBorrar && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-200 p-2 rounded-lg">{errorBorrar}</p>}
+          <p className="text-xs text-zinc-400">Solo se muestra al administrador. Si cambiaste tu contraseña en Mi cuenta, usa la nueva.</p>
+        </div>
+      </Modal>
 
       <AlertModal open={!!msg} onClose={() => setMsg(null)} title={msg?.title ?? ""} description={msg?.desc ?? ""} />
     </div>
