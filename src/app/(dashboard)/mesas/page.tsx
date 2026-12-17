@@ -406,7 +406,7 @@ export default function MesasPage() {
       <ConfirmModal
         open={!!confirmMesa}
         onClose={() => setConfirmMesa(null)}
-        onConfirm={() => { if (confirmMesa) { deleteMesa(confirmMesa.id); setAlertTitle("Listo"); setAlertMsg("Mesa eliminada correctamente"); } }}
+        onConfirm={async () => { if (confirmMesa) { const r = await deleteMesa(confirmMesa.id); if (r.ok) { setAlertTitle("Listo"); setAlertMsg("Mesa eliminada correctamente"); } } }}
         title={confirmMesa ? `Eliminar Mesa ${confirmMesa.numero}?` : "Eliminar mesa?"}
         description="Se eliminará la mesa y su QR. Esta acción no se puede deshacer."
       />

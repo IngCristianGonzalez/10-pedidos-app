@@ -26,9 +26,9 @@ type StoreContextType = {
   facturas: Factura[];
   hydrated: boolean;
   supabaseEnabled: boolean;
-  addProducto: (p: Producto) => void;
-  updateProducto: (id: string, data: Partial<Producto>) => void;
-  deleteProducto: (id: string) => void;
+  addProducto: (p: Producto) => Promise<{ ok: boolean; error?: string }>;
+  updateProducto: (id: string, data: Partial<Producto>) => Promise<{ ok: boolean; error?: string }>;
+  deleteProducto: (id: string) => Promise<{ ok: boolean; error?: string }>;
   // Toda escritura pasa por /api (service_role + validación). El cliente jamás
   // escribe directo a Supabase: la key anónima solo tiene permiso de lectura.
   crearPedido: (input: {
@@ -42,10 +42,14 @@ type StoreContextType = {
     id: string,
     opts: { estado: EstadoPedido; medioPago?: MedioPago; notaRef?: string; crearFactura?: boolean }
   ) => Promise<{ ok: true; factura?: Factura } | { ok: false; error: string }>;
-  deletePedido: (id: string) => void;
-  addMesa: (m: Mesa) => void;
-  updateMesa: (id: string, data: Partial<Mesa>) => void;
-  deleteMesa: (id: string) => void;
+  deletePedido: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  addMesa: (m: Mesa) => Promise<{ ok: boolean; error?: string }>;
+  updateMesa: (id: string, data: Partial<Mesa>) => Promise<{ ok: boolean; error?: string }>;
+  deleteMesa: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Carga global: overlay en toda la app mientras hay una acción en curso. */
+  cargando: boolean;
+  textoCarga: string | null;
+  conCarga: <T>(texto: string, trabajo: () => Promise<T>) => Promise<T>;
   addTicketCocina: (t: TicketCocina) => void;
   updateTicketCocina: (id: string, data: Partial<TicketCocina>) => void;
   resetMock: () => void;
@@ -73,6 +77,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ticketsCocina, setTicketsCocina] = useState<TicketCocina[]>([]);
   const [facturas, setFacturas] = useState<Factura[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const [numCargas, setNumCargas] = useState(0);
+  const [textoCarga, setTextoCarga] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ tipo: "ok" | "error"; msg: string } | null>(null);
+  const toastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mostrarToast = (tipo: "ok" | "error", msg: string) => {
+    setToast({ tipo, msg });
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 4000);
+  };
+  // Envuelve cualquier trabajo async: muestra el overlay global durante la acción.
+  const conCarga = React.useCallback(async <T,>(texto: string, trabajo: () => Promise<T>): Promise<T> => {
+    setNumCargas((n) => n + 1);
+    setTextoCarga(texto);
+    try {
+      return await trabajo();
+    } finally {
+      setNumCargas((n) => Math.max(0, n - 1));
+    }
+  }, []);
 
   // Initial load: Supabase if configured, else localStorage
   useEffect(() => {
@@ -195,17 +218,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(STORAGE_FACTURAS, JSON.stringify(facturas));
   }, [facturas, hydrated]);
 
-  const addProducto = (p: Producto) => {
+  const addProducto = async (p: Producto) => {
     setProductos((prev) => [p, ...prev]);
-    void apiMut("/api/productos", {
+    const r = await conCarga("Guardando producto...", () => apiMut("/api/productos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(p),
-    }).then((r) => {
-      if (!r.ok) console.error("[API] addProducto:", r.error);
-    });
+    }));
+    if (!r.ok) {
+      setProductos((prev) => prev.filter((x) => x.id !== p.id));
+      mostrarToast("error", `No se guardó el producto: ${r.error}`);
+      return { ok: false, error: r.error };
+    }
+    return { ok: true };
   };
-  const updateProducto = (id: string, data: Partial<Producto>) => {
+  const updateProducto = async (id: string, data: Partial<Producto>) => {
     const patch: Record<string, unknown> = {};
     if (data.nombre !== undefined) patch.nombre = data.nombre;
     if (data.descripcion !== undefined) patch.descripcion = data.descripcion;
@@ -213,22 +240,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (data.categoria !== undefined) patch.categoria = data.categoria;
     if (data.imagen !== undefined) patch.imagen = data.imagen;
     if (data.disponible !== undefined) patch.disponible = data.disponible;
+    const anterior = productos.find((p) => p.id === id);
     setProductos((prev) => prev.map((p) => (p.id === id ? { ...p, ...data } : p)));
     if (Object.keys(patch).length) {
-      void apiMut("/api/productos", {
+      const r = await conCarga("Guardando producto...", () => apiMut("/api/productos", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, patch }),
-      }).then((r) => {
-        if (!r.ok) console.error("[API] updateProducto:", r.error);
-      });
+      }));
+      if (!r.ok) {
+        if (anterior) setProductos((prev) => prev.map((p) => (p.id === id ? anterior : p)));
+        mostrarToast("error", `No se guardó el producto: ${r.error}`);
+        return { ok: false, error: r.error };
+      }
     }
+    return { ok: true };
   };
-  const deleteProducto = (id: string) => {
-    setProductos((prev) => prev.filter((p) => p.id !== id));
-    void apiMut(`/api/productos?id=${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) => {
-      if (!r.ok) console.error("[API] deleteProducto:", r.error);
-    });
+  const deleteProducto = async (id: string) => {
+    const idx = productos.findIndex((p) => p.id === id);
+    const eliminado = idx >= 0 ? productos[idx] : null;
+    setProductos((prev) => prev.filter((p) => p.id !== id)); // se ve eliminado de inmediato
+    const r = await conCarga("Eliminando producto...", () => apiMut(`/api/productos?id=${encodeURIComponent(id)}`, { method: "DELETE" }));
+    if (!r.ok) {
+      if (eliminado) setProductos((prev) => { const n = [...prev]; n.splice(Math.min(idx, n.length), 0, eliminado); return n; });
+      mostrarToast("error", `No se eliminó el producto: ${r.error}`);
+      return { ok: false, error: r.error };
+    }
+    mostrarToast("ok", "Producto eliminado");
+    return { ok: true };
   };
 
   // Crea pedido + ticket + ocupa mesa en el servidor (totales calculados allá).
@@ -239,12 +278,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     creadoPor: string;
     esQr: boolean;
   }): Promise<{ ok: true; pedidoId: string } | { ok: false; error: string }> => {
-    const r = await apiMut<{ pedido: Pedido; ticket: TicketCocina | null }>("/api/pedidos/crear", {
+    const r = await conCarga("Creando pedido...", () => apiMut<{ pedido: Pedido; ticket: TicketCocina | null }>("/api/pedidos/crear", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
-    });
+    }));
     if (!r.ok) {
+      mostrarToast("error", `No se pudo crear el pedido: ${r.error}`);
       console.error("[API] crearPedido:", r.error);
       return r;
     }
@@ -266,12 +306,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     id: string,
     opts: { estado: EstadoPedido; medioPago?: MedioPago; notaRef?: string; crearFactura?: boolean }
   ): Promise<{ ok: true; factura?: Factura } | { ok: false; error: string }> => {
-    const r = await apiMut<{ pedido: Pedido; factura: Factura | null }>("/api/pedidos/estado", {
+    const r = await conCarga(opts.estado === "pagado" ? "Cobrando pedido..." : "Actualizando pedido...", () => apiMut<{ pedido: Pedido; factura: Factura | null }>("/api/pedidos/estado", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...opts }),
-    });
+    }));
     if (!r.ok) {
+      mostrarToast("error", `No se pudo actualizar el pedido: ${r.error}`);
       console.error("[API] avanzarPedido:", r.error);
       return r;
     }
@@ -295,44 +336,67 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     return { ok: true, factura: r.data.factura ?? undefined };
   };
-  const deletePedido = (id: string) => {
+  const deletePedido = async (id: string) => {
+    const idx = pedidos.findIndex((p) => p.id === id);
+    const eliminado = idx >= 0 ? pedidos[idx] : null;
     setPedidos((prev) => prev.filter((p) => p.id !== id));
-    void apiMut(`/api/pedidos/estado?id=${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) => {
-      if (!r.ok) console.error("[API] deletePedido:", r.error);
-    });
+    const r = await conCarga("Eliminando pedido...", () => apiMut(`/api/pedidos/estado?id=${encodeURIComponent(id)}`, { method: "DELETE" }));
+    if (!r.ok) {
+      if (eliminado) setPedidos((prev) => { const n = [...prev]; n.splice(Math.min(idx, n.length), 0, eliminado); return n; });
+      mostrarToast("error", `No se eliminó el pedido: ${r.error}`);
+      return { ok: false, error: r.error };
+    }
+    mostrarToast("ok", "Pedido eliminado");
+    return { ok: true };
   };
 
-  const addMesa = (m: Mesa) => {
+  const addMesa = async (m: Mesa) => {
     setMesas((prev) => [...prev, m]);
-    void apiMut("/api/mesas", {
+    const r = await conCarga("Guardando mesa...", () => apiMut("/api/mesas", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: m.id, numero: m.numero, estado: m.estado, capacidad: m.capacidad }),
-    }).then((r) => {
-      if (!r.ok) console.error("[API] addMesa:", r.error);
-    });
+    }));
+    if (!r.ok) {
+      setMesas((prev) => prev.filter((x) => x.id !== m.id));
+      mostrarToast("error", `No se guardó la mesa: ${r.error}`);
+      return { ok: false, error: r.error };
+    }
+    return { ok: true };
   };
-  const updateMesa = (id: string, data: Partial<Mesa>) => {
+  const updateMesa = async (id: string, data: Partial<Mesa>) => {
     const patch: Record<string, unknown> = {};
     if (data.numero !== undefined) patch.numero = data.numero;
     if (data.estado !== undefined) patch.estado = data.estado;
     if (data.capacidad !== undefined) patch.capacidad = data.capacidad;
+    const anteriorM = mesas.find((m) => m.id === id);
     setMesas((prev) => prev.map((m) => (m.id === id ? { ...m, ...data, updatedAt: new Date().toISOString() } : m)));
     if (Object.keys(patch).length) {
-      void apiMut("/api/mesas", {
+      const r = await conCarga("Guardando mesa...", () => apiMut("/api/mesas", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, patch }),
-      }).then((r) => {
-        if (!r.ok) console.error("[API] updateMesa:", r.error);
-      });
+      }));
+      if (!r.ok) {
+        if (anteriorM) setMesas((prev) => prev.map((m) => (m.id === id ? anteriorM : m)));
+        mostrarToast("error", `No se guardó la mesa: ${r.error}`);
+        return { ok: false, error: r.error };
+      }
     }
+    return { ok: true };
   };
-  const deleteMesa = (id: string) => {
+  const deleteMesa = async (id: string) => {
+    const idx = mesas.findIndex((m) => m.id === id);
+    const eliminada = idx >= 0 ? mesas[idx] : null;
     setMesas((prev) => prev.filter((m) => m.id !== id));
-    void apiMut(`/api/mesas?id=${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) => {
-      if (!r.ok) console.error("[API] deleteMesa:", r.error);
-    });
+    const r = await conCarga("Eliminando mesa...", () => apiMut(`/api/mesas?id=${encodeURIComponent(id)}`, { method: "DELETE" }));
+    if (!r.ok) {
+      if (eliminada) setMesas((prev) => { const n = [...prev]; n.splice(Math.min(idx, n.length), 0, eliminada); return n; });
+      mostrarToast("error", `No se eliminó la mesa: ${r.error}`);
+      return { ok: false, error: r.error };
+    }
+    mostrarToast("ok", "Mesa eliminada");
+    return { ok: true };
   };
 
   // Solo local: el ticket lo crea el servidor al crear el pedido.
@@ -390,9 +454,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         addTicketCocina,
         updateTicketCocina,
         resetMock,
+        cargando: numCargas > 0,
+        textoCarga: numCargas > 0 ? textoCarga : null,
+        conCarga,
       }}
     >
       {children}
+      {(numCargas > 0 || !hydrated) && (
+        <div className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4" role="status" aria-live="polite" aria-label={numCargas > 0 ? (textoCarga ?? "Procesando") : "Cargando datos"}>
+          <div className="bg-white rounded-2xl shadow-2xl px-6 py-5 flex items-center gap-3 max-w-[90vw]">
+            <span className="h-7 w-7 shrink-0 rounded-full border-[3px] border-zinc-200 border-t-[#FF6B00] animate-spin" aria-hidden />
+            <p className="font-bold text-sm tracking-tight">{numCargas > 0 ? (textoCarga ?? "Procesando...") : "Cargando datos..."}</p>
+          </div>
+        </div>
+      )}
+      {toast && (
+        <div role={toast.tipo === "error" ? "alert" : "status"} className={`fixed bottom-4 inset-x-0 z-[80] flex justify-center px-4 pointer-events-none`}>
+          <p className={`max-w-md w-full text-center text-sm font-bold rounded-full px-4 py-2.5 shadow-2xl ${toast.tipo === "error" ? "bg-red-600 text-white" : "bg-black text-white"}`}>{toast.msg}</p>
+        </div>
+      )}
     </StoreContext.Provider>
   );
 }

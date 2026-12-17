@@ -19,6 +19,7 @@ export default function ProductosPage() {
   const [cat, setCat] = useState<string>("todas");
   const [editing, setEditing] = useState<Producto | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [guardando, setGuardando] = useState(false);
   const [form, setForm] = useState<Omit<Producto, "id" | "createdAt">>({
     nombre: "",
     descripcion: "",
@@ -34,12 +35,14 @@ export default function ProductosPage() {
     return matchCat && matchQuery;
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.nombre || !form.precio) return;
+    if (!form.nombre || !form.precio || guardando) return;
+    setGuardando(true);
+    let r: { ok: boolean };
     if (editing) {
-      updateProducto(editing.id, form);
-      setEditing(null);
+      r = await updateProducto(editing.id, form);
+      if (r.ok) setEditing(null);
     } else {
       const nuevo: Producto = {
         id: `p${Date.now()}`,
@@ -47,8 +50,10 @@ export default function ProductosPage() {
         ...form,
         imagen: form.imagen || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400",
       };
-      addProducto(nuevo);
+      r = await addProducto(nuevo);
     }
+    setGuardando(false);
+    if (!r.ok) return; // el store ya revirtió el cambio optimista y mostró el error
     setForm({ nombre: "", descripcion: "", precio: 0, categoria: "otros", imagen: "", disponible: true });
     setShowForm(false);
   };
@@ -117,7 +122,7 @@ export default function ProductosPage() {
                 <p className="text-xs text-zinc-400 mt-1">Vacío = imagen por defecto.</p>
               </div>
               <div className="md:col-span-2 flex gap-2">
-                <Button type="submit">{editing ? "Actualizar" : "Crear producto"}</Button>
+                <Button type="submit" disabled={guardando}>{guardando ? "Guardando..." : editing ? "Actualizar" : "Crear producto"}</Button>
                 <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditing(null); }}>Cancelar</Button>
               </div>
             </form>
@@ -153,7 +158,7 @@ export default function ProductosPage() {
       <ConfirmModal
         open={!!confirmId}
         onClose={() => setConfirmId(null)}
-        onConfirm={() => { if (confirmId) { deleteProducto(confirmId); setSuccessMsg("Producto eliminado correctamente"); } }}
+        onConfirm={async () => { if (confirmId) { const r = await deleteProducto(confirmId); if (r.ok) setSuccessMsg("Producto eliminado correctamente"); } }}
         title={`Eliminar ${pendingDelete?.nombre ?? "producto"}?`}
         description="Esta acción no se puede deshacer. El producto se eliminará de la carta."
         confirmLabel="Sí, eliminar"

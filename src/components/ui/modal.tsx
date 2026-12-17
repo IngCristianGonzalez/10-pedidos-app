@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useState } from "react";
 import { Button } from "./button";
 
 export function Modal({
@@ -52,36 +52,41 @@ export function ConfirmModal({
   confirmLabel = "Eliminar",
   cancelLabel = "Cancelar",
   variant = "danger",
+  trabajandoLabel = "Procesando...",
 }: {
   open: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<unknown>;
   title: string;
   description?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: "danger" | "primary";
+  trabajandoLabel?: string;
 }) {
+  const [trabajando, setTrabajando] = useState(false);
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => { if (!trabajando) onClose(); }}
       title={title}
       description={description}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} className="flex-1 md:flex-none">
+          <Button variant="outline" onClick={onClose} disabled={trabajando} className="flex-1 md:flex-none">
             {cancelLabel}
           </Button>
           <Button
             variant="primary"
-            onClick={() => {
-              onConfirm();
-              onClose();
+            disabled={trabajando}
+            onClick={async () => {
+              setTrabajando(true);
+              try { await onConfirm(); onClose(); }
+              finally { setTrabajando(false); }
             }}
             className={`flex-1 md:flex-none ${variant === "danger" ? "bg-red-600 hover:bg-red-700" : "bg-[#FF6B00] hover:bg-[#E55F00]"}`}
           >
-            {confirmLabel}
+            {trabajando ? trabajandoLabel : confirmLabel}
           </Button>
         </>
       }

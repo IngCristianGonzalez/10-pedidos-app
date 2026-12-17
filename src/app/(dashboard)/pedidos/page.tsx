@@ -32,6 +32,7 @@ export default function PedidosPage() {
   const [confirmPedido, setConfirmPedido] = useState<string | null>(null);
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [creando, setCreando] = useState(false);
   const [verTodos, setVerTodos] = useState(false);
   const [paper, setPaper] = usePaperSize();
   const [devolverPedido, setDevolverPedido] = useState<Pedido | null>(null);
@@ -62,11 +63,14 @@ export default function PedidosPage() {
   };
 
   const handleCrear = async () => {
+    if (creando) return;
     if (carrito.length === 0) { setAlertMsg("Agrega al menos 1 producto"); return; }
     setUltimoWa(null);
     if (tipoPedido === "mesa") {
       if (!mesa) { setAlertMsg("Selecciona una mesa"); return; }
+      setCreando(true);
       const r = await crearPedido({ mesa, items: carrito, notas, creadoPor: user?.id || "u2", esQr: false });
+      setCreando(false);
       if (!r.ok) { setAlertMsg(r.error); return; }
       setCarrito([]);
       setMesa("1");
@@ -78,7 +82,9 @@ export default function PedidosPage() {
     if (!nombreLlevar.trim()) { setAlertMsg("Escribe el nombre del cliente para el pedido por WhatsApp"); return; }
     if (!telLlevar.trim()) { setAlertMsg("Escribe el teléfono del cliente para avisarle por WhatsApp"); return; }
     const notaLlevar = `PARA LLEVAR · ${nombreLlevar.trim()} · Tel ${telLlevar.trim()}${dirLlevar.trim() ? ` · Dir ${dirLlevar.trim()}` : ""}${notas.trim() ? ` · ${notas.trim()}` : ""}`;
+    setCreando(true);
     const r = await crearPedido({ mesa: "LLEVAR", items: carrito, notas: notaLlevar, creadoPor: user?.id || "u2", esQr: false });
+    setCreando(false);
     if (!r.ok) { setAlertMsg(r.error); return; }
     const lineas = carrito.map((i) => `- ${i.cantidad}x ${i.nombre} (${formatCOP(i.subtotal)})`);
     const msg = [
@@ -310,9 +316,9 @@ export default function PedidosPage() {
                   size="lg"
                   className={`w-full ${tipoPedido === "whatsapp" ? "bg-[#25D366] hover:brightness-95" : "bg-[#FF6B00] hover:bg-[#E55F00]"}`}
                   onClick={handleCrear}
-                  disabled={carrito.length===0 || (tipoPedido === "mesa" && !mesa)}
+                  disabled={creando || carrito.length===0 || (tipoPedido === "mesa" && !mesa)}
                 >
-                  {tipoPedido === "whatsapp" ? "Crear y avisar por WhatsApp" : `Crear pedido · Mesa ${mesa || "?"}`}
+                  {creando ? "Creando pedido..." : tipoPedido === "whatsapp" ? "Crear y avisar por WhatsApp" : `Crear pedido · Mesa ${mesa || "?"}`}
                 </Button>
                 {ultimoWa && (
                   <a href={ultimoWa} target="_blank" rel="noopener noreferrer" className="inline-flex w-full items-center justify-center gap-2 border border-[#25D366] text-[#128C4B] bg-[#25D366]/10 px-4 py-2.5 rounded-xl font-bold text-sm">
@@ -387,7 +393,7 @@ export default function PedidosPage() {
         </div>
       )}
 
-      <ConfirmModal open={!!confirmPedido} onClose={() => setConfirmPedido(null)} onConfirm={() => { if (confirmPedido) deletePedido(confirmPedido); }} title="¿Eliminar pedido?" description="Esta acción eliminará el pedido y no se puede deshacer." />
+      <ConfirmModal open={!!confirmPedido} onClose={() => setConfirmPedido(null)} onConfirm={async () => { if (confirmPedido) await deletePedido(confirmPedido); }} title="¿Eliminar pedido?" description="Esta acción eliminará el pedido y no se puede deshacer." />
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title="Faltan datos" description={alertMsg ?? ""} />
     </div>
   );

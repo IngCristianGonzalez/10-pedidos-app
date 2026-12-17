@@ -24,6 +24,7 @@ export default function CajaPage() {
   const [ultimaFacturaId, setUltimaFacturaId] = useState<string | null>(null);
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [qrOk, setQrOk] = useState(true);
+  const [cobrando, setCobrando] = useState(false);
   const ticketRef = useRef<HTMLDivElement>(null);
   const [paper, setPaper] = usePaperSize();
 
@@ -34,10 +35,12 @@ export default function CajaPage() {
   const ticketsPendientes = ticketsCocina.filter((t) => !t.impresoEn);
 
   const handleCobrar = async () => {
-    if (!selected) return;
+    if (!selected || cobrando) return;
+    setCobrando(true);
     // Si ya es prepago por transferencia con factura, no generar otra: solo cerrar a pagado
     if (selected.medioPago === "transferencia" && selected.facturaId) {
       const r = await avanzarPedido(selected.id, { estado: "pagado" });
+      setCobrando(false);
       if (!r.ok) { setAlertMsg(r.error); return; }
       setUltimaFacturaId(selected.facturaId);
       setSelectedId(null);
@@ -45,9 +48,10 @@ export default function CajaPage() {
       setTimeout(() => printElement("print-factura", paper), 350);
       return;
     }
-    if (medio === "efectivo" && efectivoRecibido < selected.total) { setAlertMsg("Efectivo insuficiente el monto recibido es menor al total."); return; }
+    if (medio === "efectivo" && efectivoRecibido < selected.total) { setCobrando(false); setAlertMsg("Efectivo insuficiente el monto recibido es menor al total."); return; }
     // El servidor valida la transición y genera la factura (consecutivo único)
     const r = await avanzarPedido(selected.id, { estado: "pagado", medioPago: medio, crearFactura: true });
+    setCobrando(false);
     if (!r.ok) { setAlertMsg(r.error); return; }
     setUltimaFacturaId(r.factura?.id || null);
     setSelectedId(null);
@@ -62,13 +66,15 @@ export default function CajaPage() {
   };
 
   const handlePrepagoTransferencia = async () => {
-    if (!selected || selected.estado !== "pendiente") return;
+    if (!selected || cobrando || selected.estado !== "pendiente") return;
+    setCobrando(true);
     // Prepago: sigue pendiente (visible en cocina y caja), NO libera mesa. Factura solo si aún no tiene (evita 409 tras devolución)
     const r = await avanzarPedido(selected.id, {
       estado: "pendiente",
       medioPago: "transferencia",
       crearFactura: !selected.facturaId,
     });
+    setCobrando(false);
     if (!r.ok) { setAlertMsg(r.error); return; }
     setUltimaFacturaId(null);
   };
@@ -237,14 +243,14 @@ export default function CajaPage() {
 
                 <div className="flex gap-2">
                   {selected.medioPago === "transferencia" && selected.facturaId ? (
-                    <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700" size="lg" onClick={handleCobrar}>Cerrar a pagado (ya prepagado)</Button>
+                    <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700" size="lg" onClick={handleCobrar} disabled={cobrando}>{cobrando ? "Procesando..." : "Cerrar a pagado (ya prepagado)"}</Button>
                   ) : selected.estado === "pendiente" ? (
                     <>
-                      <Button className="flex-1" size="lg" variant="outline" onClick={handlePrepagoTransferencia}>Confirmar transferencia</Button>
-                      <Button className="flex-1" size="lg" onClick={handleCobrar}>Cobrar {formatCOP(selected.total)}</Button>
+                      <Button className="flex-1" size="lg" variant="outline" onClick={handlePrepagoTransferencia} disabled={cobrando}>{cobrando ? "Procesando..." : "Confirmar transferencia"}</Button>
+                      <Button className="flex-1" size="lg" onClick={handleCobrar} disabled={cobrando}>{cobrando ? "Cobrando..." : <>Cobrar {formatCOP(selected.total)}</>}</Button>
                     </>
                   ) : (
-                    <Button className="flex-1" size="lg" onClick={handleCobrar}>Cobrar {formatCOP(selected.total)}</Button>
+                    <Button className="flex-1" size="lg" onClick={handleCobrar} disabled={cobrando}>{cobrando ? "Cobrando..." : <>Cobrar {formatCOP(selected.total)}</>}</Button>
                   )}
                   <Button variant="outline" onClick={handlePrint}>Imprimir ticket/factura</Button>
                 </div>

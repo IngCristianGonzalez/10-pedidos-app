@@ -28,6 +28,7 @@ export default function MesaPublicPage() {
   const [catActiva, setCatActiva] = useState<string>("todas");
   const [showPago, setShowPago] = useState(false);
   const [referencia, setReferencia] = useState("");
+  const [enviando, setEnviando] = useState(false);
   const { datos: datosTransf } = useNegocioConfig();
   // QR dinámico Nequi (requiere NEXT_PUBLIC_NEQUI_DYNAMIC_QR=1 + credenciales server)
   const NEQUI_DINAMICO = process.env.NEXT_PUBLIC_NEQUI_DYNAMIC_QR === "1";
@@ -58,10 +59,12 @@ export default function MesaPublicPage() {
   };
 
   const handlePedir = async () => {
-    if (!mesa) return;
+    if (!mesa || enviando) return;
     if (!isOpen) { setAlertMsg("Estamos cerrados en este momento. Vuelve en el horario de atención."); return; }
     if (carrito.length === 0) { setAlertMsg("Agrega al menos 1 producto al carrito"); return; }
+    setEnviando(true);
     const r = await crearPedido({ mesa: mesa.numero, items: carrito, notas, creadoPor: "qr", esQr: true });
+    setEnviando(false);
     if (!r.ok) { setAlertMsg(r.error); return; }
     setCarrito([]);
     setNotas("");
@@ -410,7 +413,7 @@ export default function MesaPublicPage() {
             )}
             <div><Label>Notas cocina</Label><Textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Sin cebolla, extra queso..." rows={2} /></div>
             <div className="bg-[#1d1d1f] text-white rounded-2xl p-3 flex justify-between items-center"><span className="font-medium">Total · {carrito.reduce((a, i) => a + i.cantidad, 0)} ítems</span><span className="font-semibold text-[#FF6B00] tabular-nums">{formatCOP(totalCarrito)}</span></div>
-            <Button className="w-full" size="lg" onClick={handlePedir} disabled={carrito.length === 0 || !isOpen}>{isOpen ? `Enviar pedido Mesa ${mesa.numero}` : "Cerrado ahora"}</Button>
+            <Button className="w-full" size="lg" onClick={handlePedir} disabled={enviando || carrito.length === 0 || !isOpen}>{enviando ? "Enviando pedido..." : isOpen ? `Enviar pedido Mesa ${mesa.numero}` : "Cerrado ahora"}</Button>
           </CardContent>
         </Card>
       </main>
