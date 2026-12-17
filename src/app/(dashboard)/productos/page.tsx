@@ -5,7 +5,7 @@ import { formatCOP } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea, Select, Label } from "@/components/ui/input";
+import { Input, Textarea, Select, Label, PrecioCOPInput } from "@/components/ui/input";
 import { Producto, CategoriaProducto } from "@/types";
 import { useAuth } from "@/lib/auth";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
@@ -93,11 +93,12 @@ export default function ProductosPage() {
             <form onSubmit={handleSubmit} className="grid md:grid-cols-2 gap-4">
               <div>
                 <Label>Nombre *</Label>
-                <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder="Papas Gigi Especial" required />
+                <Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder="Papas Gigi Especial" required autoFocus />
               </div>
               <div>
                 <Label>Precio COP *</Label>
-                <Input type="number" value={form.precio} onChange={(e) => setForm({ ...form, precio: Number(e.target.value) })} required />
+                <PrecioCOPInput value={form.precio} onChange={(precio) => setForm({ ...form, precio })} required aria-label="Precio en pesos COP" />
+                <p className="text-xs text-zinc-400 mt-1 tabular-nums">{form.precio > 0 ? `= ${formatCOP(form.precio)} COP` : "Digita el precio, ej: 15000 = $15.000"}</p>
               </div>
               <div>
                 <Label>Categoría</Label>
@@ -122,7 +123,7 @@ export default function ProductosPage() {
                 <p className="text-xs text-zinc-400 mt-1">Vacío = imagen por defecto.</p>
               </div>
               <div className="md:col-span-2 flex gap-2">
-                <Button type="submit" disabled={guardando}>{guardando ? "Guardando..." : editing ? "Actualizar" : "Crear producto"}</Button>
+                <Button type="submit" disabled={guardando || !form.nombre.trim() || !form.precio}>{guardando ? "Guardando..." : editing ? "Actualizar" : "Crear producto"}</Button>
                 <Button type="button" variant="outline" onClick={() => { setShowForm(false); setEditing(null); }}>Cancelar</Button>
               </div>
             </form>

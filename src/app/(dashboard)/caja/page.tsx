@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { formatCOP, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Label, PrecioCOPInput } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ESTADOS_COLOR, ESTADOS_LABEL } from "@/types";
@@ -165,7 +165,7 @@ export default function CajaPage() {
                 <div>
                   <p className="text-sm font-medium text-zinc-700 mb-1">Pago en efectivo</p>
                   <Label>Efectivo recibido</Label>
-                  <Input type="number" value={efectivoRecibido === 0 ? "" : efectivoRecibido} onChange={(e) => setEfectivoRecibido(e.target.value === "" ? 0 : Number(e.target.value))} placeholder="50000" autoFocus />
+                  <PrecioCOPInput value={efectivoRecibido} onChange={setEfectivoRecibido} placeholder="50000" autoFocus aria-label="Efectivo recibido en pesos COP" />
                   <div className="mt-2 bg-black text-white rounded-lg p-3 flex justify-between">
                     <span>Cambio</span><span className="font-black text-[#FF6B00]">{formatCOP(cambio)}</span>
                   </div>

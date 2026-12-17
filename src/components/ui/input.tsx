@@ -36,6 +36,42 @@ export function PasswordInput(props: React.InputHTMLAttributes<HTMLInputElement>
     </div>
   );
 }
+/**
+ * Precio en COP: nace vacío (nada de "0" inicial que hay que borrar),
+ * muestra separadores de miles al digitar (15000 -> 15.000) y trae el "$".
+ * value 0 = vacío. onChange recibe el número limpio (solo dígitos).
+ */
+export function PrecioCOPInput({
+  value,
+  onChange,
+  className = "",
+  ...props
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & {
+  value: number;
+  onChange: (precio: number) => void;
+}) {
+  const display = value > 0 ? value.toLocaleString("es-CO") : "";
+  return (
+    <div className="relative">
+      <span aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-zinc-400 pointer-events-none">$</span>
+      <input
+        {...props}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        value={display}
+        onChange={(e) => {
+          const limpio = e.target.value.replace(/\D/g, "").slice(0, 9);
+          onChange(limpio === "" ? 0 : Math.min(999999999, Number(limpio)));
+        }}
+        onFocus={(e) => { e.target.select(); props.onFocus?.(e); }}
+        placeholder={props.placeholder ?? "Ej: 15000"}
+        className={`w-full rounded-lg border border-zinc-300 bg-white pl-7 pr-3 py-2 text-sm tabular-nums outline-none focus:ring-2 focus:ring-[#FF6B00]/30 focus:border-[#FF6B00] ${className}`}
+      />
+    </div>
+  );
+}
+
 export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={`w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#FF6B00]/30 focus:border-[#FF6B00] ${props.className || ""}`} />;
 }
