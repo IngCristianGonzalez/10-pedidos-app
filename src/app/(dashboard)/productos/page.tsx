@@ -12,7 +12,7 @@ import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 
 
 export default function ProductosPage() {
-  const { productos, categorias, addCategoria, deleteCategoria, addProducto, updateProducto, deleteProducto } = useStore();
+  const { productos, categorias, addCategoria, deleteCategoria, addProducto, updateProducto, deleteProducto, conCarga } = useStore();
   const { user } = useAuth();
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState<string>("todas");
@@ -22,6 +22,26 @@ export default function ProductosPage() {
   const [nuevaCat, setNuevaCat] = useState("");
   const [catAntesCombo, setCatAntesCombo] = useState<CategoriaProducto>("otros");
   const [creandoCat, setCreandoCat] = useState(false);
+  const [subiendoImg, setSubiendoImg] = useState(false);
+  const [avisoImg, setAvisoImg] = useState<string | null>(null);
+  const handleSubirImagen = async (f: File) => {
+    setSubiendoImg(true);
+    const r = await conCarga("Subiendo imagen a Supabase...", async () => {
+      try {
+        const fd = new FormData();
+        fd.append("file", f);
+        const res = await fetch("/api/productos/imagen", { method: "POST", body: fd });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.ok) return { ok: false as const, error: json?.error || `Error ${res.status}` };
+        return { ok: true as const, url: json.data.url as string };
+      } catch (e) {
+        return { ok: false as const, error: (e as Error).message || "Error de red" };
+      }
+    });
+    setSubiendoImg(false);
+    if (!r.ok) { setAvisoImg(`No se pudo subir la imagen: ${r.error}`); return; }
+    setForm((prev) => ({ ...prev, imagen: r.url }));
+  };
   const handleCrearCat = async () => {
     if (!nuevaCat.trim() || creandoCat) return;
     setCreandoCat(true);
@@ -170,9 +190,21 @@ export default function ProductosPage() {
                 <Textarea value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} placeholder="Descripción corta" rows={2} />
               </div>
               <div className="md:col-span-2">
-                <Label>URL Imagen</Label>
-                <Input value={form.imagen} onChange={(e) => setForm({ ...form, imagen: e.target.value })} placeholder="https://..." />
-                <p className="text-xs text-zinc-400 mt-1">Vacío = imagen por defecto.</p>
+                <Label>Imagen del producto</Label>
+                <Input value={form.imagen} onChange={(e) => setForm({ ...form, imagen: e.target.value })} placeholder="https://... o sube el archivo abajo" />
+                <p className="text-xs text-zinc-400 mt-1">Vacío = imagen por defecto. Puedes pegar una URL o subir el archivo: queda guardado en Supabase Storage.</p>
+                <Input
+                  type="file"
+                  accept="image/*"
+                  disabled={subiendoImg}
+                  aria-label="Subir imagen del producto"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleSubirImagen(f); e.target.value = ""; }}
+                />
+                <p className="text-xs text-zinc-400 mt-1">{subiendoImg ? "Subiendo imagen..." : "Foto de tu teléfono o computador (máx. 25MB). Al subirla, la URL se pone sola arriba."}</p>
+                {form.imagen && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={form.imagen} alt="Imagen del producto" className="mt-2 h-28 w-auto rounded-xl object-cover border" />
+                )}
               </div>
               <div className="md:col-span-2 flex gap-2">
                 <Button type="submit" disabled={guardando || !form.nombre.trim() || !form.precio}>{guardando ? "Guardando..." : editing ? "Actualizar" : "Crear producto"}</Button>
@@ -218,6 +250,7 @@ export default function ProductosPage() {
         cancelLabel="Cancelar"
       />
       <AlertModal open={!!successMsg} onClose={() => setSuccessMsg(null)} title="Listo" description={successMsg ?? ""} />
+      <AlertModal open={!!avisoImg} onClose={() => setAvisoImg(null)} title="No se pudo subir" description={avisoImg ?? ""} />
     </div>
   );
 }

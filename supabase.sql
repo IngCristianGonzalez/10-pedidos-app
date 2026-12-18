@@ -81,6 +81,10 @@ update negocio_config set whatsapp = '3234398378' where id = 'gigi' and (whatsap
 insert into storage.buckets (id, name, public)
 values ('negocio', 'negocio', true)
 on conflict (id) do update set public = true;
+-- Bucket público para fotos de productos (la subida la hace el servidor con service_role)
+insert into storage.buckets (id, name, public)
+values ('productos', 'productos', true)
+on conflict (id) do update set public = true;
 drop policy if exists "negocio lectura publica" on storage.objects;
 create policy "negocio lectura publica" on storage.objects
   for select using (bucket_id = 'negocio');
