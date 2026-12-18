@@ -49,7 +49,10 @@ export function printElement(id: string, paper: PaperSize = "80mm") {
 
   // Ancho REAL imprimible: bobina 58mm imprime ~48mm, bobina 80mm ~72mm.
   // Mandar el ticket al ancho de bobina completo lo recorta por el borde.
+  // La caja va alineada a la izquierda (sin margin auto): el centrado dejaba
+  // ~5mm de blanco a cada lado y, sumado al padding, se comía información.
   const printable = paper === "58mm" ? "48mm" : "72mm";
+  const margenIzq = paper === "58mm" ? "5mm" : "4mm"; // offset del cabezal térmico centrado en la bobina
 
   const iframe = document.createElement("iframe");
   iframe.id = "print-frame";
@@ -77,7 +80,7 @@ export function printElement(id: string, paper: PaperSize = "80mm") {
     @page { size: ${paper} auto; margin: 0; }
     html, body { width: ${paper} !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    #${id} { width: ${printable} !important; max-width: none !important; margin: 0 auto !important; padding: 2.5mm !important; box-sizing: border-box !important; font-family: system-ui, -apple-system, Helvetica, Arial, sans-serif !important; }
+    #${id} { width: ${printable} !important; max-width: none !important; margin: 0 0 0 ${margenIzq} !important; padding: 1.5mm 1mm 1.5mm 0.5mm !important; box-sizing: border-box !important; font-family: system-ui, -apple-system, Helvetica, Arial, sans-serif !important; }
   `;
   doc.head.appendChild(style);
 
