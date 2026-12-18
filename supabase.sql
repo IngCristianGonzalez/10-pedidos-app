@@ -173,3 +173,36 @@ values ('gigi',
   '[{"dia":0,"abre":"18:00","cierra":"23:00","activo":true},{"dia":1,"abre":"18:00","cierra":"23:00","activo":false},{"dia":2,"abre":"18:00","cierra":"23:00","activo":false},{"dia":3,"abre":"18:00","cierra":"23:00","activo":false},{"dia":4,"abre":"18:00","cierra":"23:00","activo":false},{"dia":5,"abre":"18:00","cierra":"22:30","activo":true},{"dia":6,"abre":"18:00","cierra":"23:00","activo":true}]'::jsonb,
   false, 'Estamos cerrados temporalmente. Vuelve pronto.')
 on conflict (id) do nothing;
+
+-- ===== Tiempo real: la app se actualiza sola cuando otra pantalla crea/edita/borra.
+-- Ejecutar UNA vez en el SQL Editor (si una tabla ya está en la publicación, se ignora).
+do $$
+begin
+  alter publication supabase_realtime add table public.mesas;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.productos;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.pedidos;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.tickets_cocina;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.facturas;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.categorias;
+exception when duplicate_object then null;
+end $$;

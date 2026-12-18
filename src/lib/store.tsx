@@ -179,12 +179,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (categoriasRes.data && categoriasRes.data.length > 0 && !categoriasRes.error) {
             setCategorias(categoriasRes.data.map((r: unknown) => (r as { id: string }).id));
           }
+          iniciarTiempoReal(sb);
         } catch (e) {
           console.error("[Supabase] load error, fallback localStorage:", e);
           fallbackLocal();
+          iniciarStorage();
         }
       } else {
         fallbackLocal();
+        iniciarStorage();
       }
       setHydrated(true);
     }
@@ -204,9 +207,78 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (sc) { try { const arr = JSON.parse(sc); if (Array.isArray(arr) && arr.length) setCategorias(arr); } catch {} }
       } catch {}
     }
+
+    // --- Tiempo real: al cambiar cualquier pedido/producto/mesa en la BD, esta
+    // pantalla se actualiza sola (Realtime de Supabase) + refresco de respaldo
+    // cada 10s por si Realtime no está habilitado en el proyecto.
+    let canal: ReturnType<NonNullable<ReturnType<typeof getSupabase>>["channel"]> | null = null;
+    let intervalo: ReturnType<typeof setInterval> | null = null;
+    let timerRefresco: ReturnType<typeof setTimeout> | null = null;
+    const ultimas = new Map<string, string>();
+    const distinto = (clave: string, data: unknown) => {
+      const s = JSON.stringify(data);
+      if (ultimas.get(clave) === s) return false;
+      ultimas.set(clave, s);
+      return true;
+    };
+    async function refrescar() {
+      const sb = getSupabase();
+      if (!sb || cancelled) return;
+      try {
+        const [mesasRes, productosRes, pedidosRes, ticketsRes, facturasRes, categoriasRes] = await Promise.all([
+          sb.from("mesas").select("*").order("numero", { ascending: true }),
+          sb.from("productos").select("*").order("created_at", { ascending: false }),
+          sb.from("pedidos").select("*").order("created_at", { ascending: false }),
+          sb.from("tickets_cocina").select("*").order("created_at", { ascending: false }),
+          sb.from("facturas").select("*").order("created_at", { ascending: false }),
+          sb.from("categorias").select("*").order("orden", { ascending: true }),
+        ]);
+        if (cancelled) return;
+        if (pedidosRes.data && !pedidosRes.error) { const m = pedidosRes.data.map((r: unknown) => mapPedido(r as Parameters<typeof mapPedido>[0])); if (distinto("pedidos", m)) setPedidos(m); }
+        if (productosRes.data && !productosRes.error) { const m = productosRes.data.map((r: unknown) => mapProducto(r as Parameters<typeof mapProducto>[0])); if (distinto("productos", m)) setProductos(m); }
+        if (ticketsRes.data && !ticketsRes.error) { const m = ticketsRes.data.map((r: unknown) => mapTicket(r as Parameters<typeof mapTicket>[0])); if (distinto("tickets", m)) setTicketsCocina(m); }
+        if (facturasRes.data && !facturasRes.error) { const m = facturasRes.data.map((r: unknown) => mapFactura(r as Parameters<typeof mapFactura>[0])); if (distinto("facturas", m)) setFacturas(m); }
+        if (mesasRes.data && mesasRes.data.length > 0 && !mesasRes.error) { const m = mesasRes.data.map((r: unknown) => mapMesa(r as Parameters<typeof mapMesa>[0])); if (distinto("mesas", m)) setMesas(m); }
+        if (categoriasRes.data && categoriasRes.data.length > 0 && !categoriasRes.error) { const m = categoriasRes.data.map((r: unknown) => (r as { id: string }).id); if (distinto("categorias", m)) setCategorias(m); }
+      } catch {}
+    }
+    const programarRefresco = () => {
+      if (timerRefresco) clearTimeout(timerRefresco);
+      timerRefresco = setTimeout(() => { void refrescar(); }, 250);
+    };
+    function iniciarTiempoReal(sb: NonNullable<ReturnType<typeof getSupabase>>) {
+      try {
+        canal = sb.channel("gigi-tiempo-real")
+          .on("postgres_changes", { event: "*", schema: "public", table: "pedidos" }, programarRefresco)
+          .on("postgres_changes", { event: "*", schema: "public", table: "productos" }, programarRefresco)
+          .on("postgres_changes", { event: "*", schema: "public", table: "mesas" }, programarRefresco)
+          .on("postgres_changes", { event: "*", schema: "public", table: "tickets_cocina" }, programarRefresco)
+          .on("postgres_changes", { event: "*", schema: "public", table: "facturas" }, programarRefresco)
+          .on("postgres_changes", { event: "*", schema: "public", table: "categorias" }, programarRefresco)
+          .subscribe((status) => {
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") console.warn("[Realtime] canal no disponible, queda el refresco cada 10s:", status);
+          });
+      } catch (e) {
+        console.warn("[Realtime] no se pudo suscribir, queda el refresco cada 10s:", e);
+      }
+      intervalo = setInterval(() => { void refrescar(); }, 10000);
+    }
+    // Sin Supabase (fallback local): otra pestaña que cambia datos se refleja vía evento storage.
+    const alCambiarStorage = (e: StorageEvent) => {
+      if (e.key && e.key.startsWith("gigi_")) fallbackLocal();
+    };
+    function iniciarStorage() {
+      window.addEventListener("storage", alCambiarStorage);
+    }
+
     load();
     return () => {
       cancelled = true;
+      if (timerRefresco) clearTimeout(timerRefresco);
+      if (intervalo) clearInterval(intervalo);
+      window.removeEventListener("storage", alCambiarStorage);
+      const sb = getSupabase();
+      if (sb && canal) void sb.removeChannel(canal);
     };
   }, []);
 
