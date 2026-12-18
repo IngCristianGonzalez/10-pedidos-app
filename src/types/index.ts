@@ -10,7 +10,12 @@ export type Usuario = {
 /** Categoría administrable desde Productos (ids en minúscula, ej. "bebidas"). */
 export type CategoriaProducto = string;
 
-export const CATEGORIAS_DEFAULT: CategoriaProducto[] = ["papas", "hamburguesas", "perros", "salchipapas", "bebidas", "combos", "otros"];
+export const CATEGORIAS_DEFAULT: CategoriaProducto[] = ["papas", "hamburguesas", "perros", "salchipapas", "bebidas", "combos", "conos", "otros"];
+
+/** Combos y conos: al agregarlos se escoge la bebida incluida. */
+export function requiereBebida(categoria: string): boolean {
+  return categoria === "combos" || categoria === "conos";
+}
 
 export type Producto = {
   id: string;

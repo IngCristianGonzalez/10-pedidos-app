@@ -156,7 +156,8 @@ insert into categorias (id, nombre, orden) values
 ('salchipapas','Salchipapas',4),
 ('bebidas','Bebidas',5),
 ('combos','Combos',6),
-('otros','Otros',7)
+('conos','Conos',7),
+('otros','Otros',8)
 on conflict (id) do nothing;
 
 -- Horario compartido del negocio (lo edita el admin en Cuenta, lo ven todos los dispositivos)

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea, Label, Select } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { DetallePedido, EstadoPedido, ESTADOS_COLOR, ESTADOS_LABEL, Pedido, Producto, resumenBebidas } from "@/types";
+import { DetallePedido, EstadoPedido, ESTADOS_COLOR, ESTADOS_LABEL, Pedido, Producto, resumenBebidas, requiereBebida } from "@/types";
 import { ComboBebidasModal, opcionesBebidas } from "@/components/combo-bebidas-modal";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 import { TicketCocinaPrint } from "@/components/print/ticket-cocina";
@@ -67,7 +67,7 @@ export default function PedidosPage() {
   const addToCart = (productoId: string) => {
     const p = productos.find((x) => x.id === productoId);
     if (!p || !p.disponible) return;
-    if (p.categoria === "combos") { setComboPendiente(p); return; } // primero escoge las bebidas
+    if (requiereBebida(p.categoria)) { setComboPendiente(p); return; } // primero escoge la bebida
     agregarLinea(p);
   };
   const updateQty = (id: string, cantidad: number) => {
@@ -286,11 +286,11 @@ export default function PedidosPage() {
                   ))}
                   <span className="ml-auto text-xs bg-white border px-2 py-1 rounded-full tabular-nums shrink-0">{productosFiltrados.length} disponibles</span>
                 </div>
-                <div className="flex-1 overflow-auto p-2 sm:p-3 grid grid-cols-2 gap-2 sm:gap-3 content-start">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-3 grid grid-cols-2 gap-2 sm:gap-3 content-start">
                   {productosFiltrados.map((p) => (
                     <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-2xl p-2 sm:p-3 hover:border-[#FF6B00] hover:bg-orange-50 active:scale-[0.99] transition flex flex-col gap-2 w-full min-w-0 overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.imagen} alt={p.nombre} className="w-full aspect-[4/3] rounded-xl object-cover shrink-0" />
+                      <img src={p.imagen} alt={p.nombre} className="w-full h-20 sm:h-24 rounded-xl object-cover shrink-0" />
                       <div className="flex-1 min-w-0 w-full flex flex-col">
                         <p className="font-bold text-sm leading-tight break-words line-clamp-2">{p.nombre}</p>
                         <p className="text-[11px] sm:text-xs text-zinc-600 break-words whitespace-normal leading-relaxed line-clamp-2 mt-0.5">{p.descripcion}</p>

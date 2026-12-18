@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea, Label, Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { AlertModal } from "@/components/ui/modal";
-import { DetallePedido, CategoriaProducto, Producto, resumenBebidas } from "@/types";
+import { DetallePedido, CategoriaProducto, Producto, resumenBebidas, requiereBebida } from "@/types";
 import { ComboBebidasModal, opcionesBebidas } from "@/components/combo-bebidas-modal";
 import { HorarioBanner } from "@/components/horario-banner";
 import { useHorario } from "@/lib/horario";
@@ -63,7 +63,7 @@ export default function LlevarPage() {
   const addToCart = (productoId: string) => {
     const p = productos.find((x) => x.id === productoId);
     if (!p || !p.disponible) return;
-    if (p.categoria === "combos") { setComboPendiente(p); return; } // primero escoge las bebidas
+    if (requiereBebida(p.categoria)) { setComboPendiente(p); return; } // primero escoge la bebida
     agregarLinea(p);
   };
   const updateQty = (id: string, cantidad: number) => {

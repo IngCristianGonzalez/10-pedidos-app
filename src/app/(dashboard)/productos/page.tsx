@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea, Select, Label, PrecioCOPInput } from "@/components/ui/input";
-import { Producto, CategoriaProducto, BEBIDAS_POR_COMBO } from "@/types";
+import { Producto, CategoriaProducto, BEBIDAS_POR_COMBO, requiereBebida } from "@/types";
 import { useAuth } from "@/lib/auth";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 
@@ -38,13 +38,12 @@ export default function ProductosPage() {
     disponible: true,
   });
 
-  const esCombo = form.categoria === "combos";
+  const esCombo = requiereBebida(form.categoria);
   const toggleCombo = (activo: boolean) => {
     if (activo) {
-      if (form.categoria !== "combos") setCatAntesCombo(form.categoria);
-      setForm({ ...form, categoria: "combos" });
+      if (!requiereBebida(form.categoria)) { setCatAntesCombo(form.categoria); setForm({ ...form, categoria: "combos" }); }
     } else {
-      setForm({ ...form, categoria: catAntesCombo !== "combos" ? catAntesCombo : "otros" });
+      setForm({ ...form, categoria: !requiereBebida(catAntesCombo) ? catAntesCombo : "otros" });
     }
   };
 
@@ -79,7 +78,7 @@ export default function ProductosPage() {
 
   const handleEdit = (p: Producto) => {
     setEditing(p);
-    setCatAntesCombo(p.categoria !== "combos" ? p.categoria : "otros");
+    setCatAntesCombo(!requiereBebida(p.categoria) ? p.categoria : "otros");
     setForm({ nombre: p.nombre, descripcion: p.descripcion, precio: p.precio, categoria: p.categoria, imagen: p.imagen, disponible: p.disponible });
     setShowForm(true);
   };
@@ -148,7 +147,7 @@ export default function ProductosPage() {
               </div>
               <div>
                 <Label>Categoría</Label>
-                <Select value={form.categoria} onChange={(e) => { const v = e.target.value as CategoriaProducto; if (v !== "combos") setCatAntesCombo(v); setForm({ ...form, categoria: v }); }}>
+                <Select value={form.categoria} onChange={(e) => { const v = e.target.value as CategoriaProducto; if (!requiereBebida(v)) setCatAntesCombo(v); setForm({ ...form, categoria: v }); }}>
                   {Array.from(new Set([...categorias, form.categoria])).map((c) => <option key={c} value={c} className="capitalize">{c}</option>)}
                 </Select>
               </div>
@@ -160,9 +159,9 @@ export default function ProductosPage() {
                 </Select>
               </div>
               <label className={`md:col-span-2 flex items-start gap-3 border rounded-xl p-3 cursor-pointer select-none ${esCombo ? "border-[#FF6B00] bg-orange-50" : "border-zinc-200 bg-white hover:bg-zinc-50"}`}>
-                <input type="checkbox" checked={esCombo} onChange={(e) => toggleCombo(e.target.checked)} className="h-5 w-5 mt-0.5 accent-[#FF6B00] cursor-pointer shrink-0" aria-label="Es un combo" />
+                <input type="checkbox" checked={esCombo} onChange={(e) => toggleCombo(e.target.checked)} className="h-5 w-5 mt-0.5 accent-[#FF6B00] cursor-pointer shrink-0" aria-label="Es un combo o cono" />
                 <span>
-                  <span className="block text-sm font-black tracking-tight">Es un combo</span>
+                  <span className="block text-sm font-black tracking-tight">Es un combo o cono</span>
                   <span className="block text-xs text-zinc-500 mt-0.5">Al pedirlo, el cliente escogerá las {BEBIDAS_POR_COMBO} bebidas incluidas (categoría <b>bebidas</b>). Se verá en el carrito, el ticket de cocina y WhatsApp.</span>
                 </span>
               </label>

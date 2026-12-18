@@ -6,7 +6,7 @@ import { formatCOP } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea, Label } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { DetallePedido, ESTADOS_COLOR, ESTADOS_LABEL, CategoriaProducto, Producto, resumenBebidas } from "@/types";
+import { DetallePedido, ESTADOS_COLOR, ESTADOS_LABEL, CategoriaProducto, Producto, resumenBebidas, requiereBebida } from "@/types";
 import { ComboBebidasModal, opcionesBebidas } from "@/components/combo-bebidas-modal";
 import { AlertModal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
@@ -49,7 +49,7 @@ export default function MesaPublicPage() {
   const addToCart = (productoId: string) => {
     const p = productos.find((x) => x.id === productoId);
     if (!p || !p.disponible) return;
-    if (p.categoria === "combos") { setComboPendiente(p); return; } // primero escoge las bebidas
+    if (requiereBebida(p.categoria)) { setComboPendiente(p); return; } // primero escoge la bebida
     agregarLinea(p);
   };
   const updateQty = (id: string, cantidad: number) => {

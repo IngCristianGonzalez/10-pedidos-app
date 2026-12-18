@@ -11,7 +11,7 @@ export function opcionesBebidas(productos: Producto[]): string[] {
 }
 
 /**
- * Al agregar un combo, el cliente escoge su bebida (BEBIDAS_POR_COMBO por unidad; hoy 1).
+ * Al agregar un combo o cono, el cliente escoge su bebida (BEBIDAS_POR_COMBO por unidad; hoy 1).
  * Con 1: toca la opción para elegirla (radio). Confirmar devuelve la bebida elegida.
  */
 export function ComboBebidasModal({
@@ -46,7 +46,7 @@ export function ComboBebidasModal({
     <Modal
       open={!!producto}
       onClose={() => { setSel({}); onClose(); }}
-      title={`Elige las bebidas de tu combo`}
+      title="Elige tu bebida"
       description={BEBIDAS_POR_COMBO === 1
         ? `${producto.nombre} trae 1 bebida incluida. Toca la que quieres.`
         : `${producto.nombre} trae ${BEBIDAS_POR_COMBO} bebidas. Puedes repetir la misma: ${total}/${BEBIDAS_POR_COMBO} elegidas.`}
