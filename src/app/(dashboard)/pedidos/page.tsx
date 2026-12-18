@@ -286,7 +286,7 @@ export default function PedidosPage() {
                   ))}
                   <span className="ml-auto text-xs bg-white border px-2 py-1 rounded-full tabular-nums shrink-0">{productosFiltrados.length} disponibles</span>
                 </div>
-                <div className="scroll-visible flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-3 grid grid-cols-2 gap-2 sm:gap-3 content-start">
+                <div className="scroll-visible flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-3 grid grid-cols-2 gap-2 sm:gap-3 content-start auto-rows-min">
                   {productosFiltrados.map((p) => (
                     <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-2xl p-2 sm:p-3 hover:border-[#FF6B00] hover:bg-orange-50 active:scale-[0.99] transition flex flex-col gap-2 w-full min-w-0 overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -307,7 +307,7 @@ export default function PedidosPage() {
                 </div>
               </div>
               {/* Carrito dentro del modal */}
-              <div className="shrink-0 max-h-[44%] lg:max-h-none lg:min-h-0 flex flex-col p-3 sm:p-4 gap-3 overflow-y-auto overscroll-contain border-t lg:border-t-0 bg-white">
+              <div className="shrink-0 h-[34vh] lg:h-auto lg:max-h-none lg:min-h-0 flex flex-col p-3 sm:p-4 gap-3 overflow-y-auto overscroll-contain border-t lg:border-t-0 bg-white">
                 <div className="grid grid-cols-2 gap-2 bg-zinc-100 rounded-xl p-1">
                   <button
                     type="button"
@@ -325,7 +325,7 @@ export default function PedidosPage() {
                   </button>
                 </div>
                 {tipoPedido === "mesa" ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3">
                     <div>
                       <Label>Mesa</Label>
                       <Select value={mesa} onChange={(e) => setMesa(e.target.value)}>
