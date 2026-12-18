@@ -46,8 +46,8 @@ export type DetallePedido = {
   bebidas?: string[];
 };
 
-/** Bebidas que incluye cada combo (el cliente las escoge al agregar). */
-export const BEBIDAS_POR_COMBO = 2;
+/** Bebidas que incluye cada combo (el cliente escoge una al agregar). */
+export const BEBIDAS_POR_COMBO = 1;
 
 /** "Coca-Cola x2, Manzana x2" considerando la cantidad de combos de la línea. */
 export function resumenBebidas(item: DetallePedido): string {

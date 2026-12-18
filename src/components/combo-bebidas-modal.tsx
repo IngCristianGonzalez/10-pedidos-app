@@ -11,8 +11,8 @@ export function opcionesBebidas(productos: Producto[]): string[] {
 }
 
 /**
- * Al agregar un combo, el cliente escoge sus bebidas (BEBIDAS_POR_COMBO por unidad).
- * Se puede repetir la misma bebida. Confirmar devuelve un nombre por bebida elegida.
+ * Al agregar un combo, el cliente escoge su bebida (BEBIDAS_POR_COMBO por unidad; hoy 1).
+ * Con 1: toca la opción para elegirla (radio). Confirmar devuelve la bebida elegida.
  */
 export function ComboBebidasModal({
   producto,
@@ -47,7 +47,9 @@ export function ComboBebidasModal({
       open={!!producto}
       onClose={() => { setSel({}); onClose(); }}
       title={`Elige las bebidas de tu combo`}
-      description={`${producto.nombre} trae ${BEBIDAS_POR_COMBO} bebidas. Puedes repetir la misma: ${total}/${BEBIDAS_POR_COMBO} elegidas.`}
+      description={BEBIDAS_POR_COMBO === 1
+        ? `${producto.nombre} trae 1 bebida incluida. Toca la que quieres.`
+        : `${producto.nombre} trae ${BEBIDAS_POR_COMBO} bebidas. Puedes repetir la misma: ${total}/${BEBIDAS_POR_COMBO} elegidas.`}
       footer={
         <>
           <Button variant="outline" onClick={() => { setSel({}); onClose(); }} className="flex-1 md:flex-none">Cancelar</Button>
@@ -60,6 +62,20 @@ export function ComboBebidasModal({
       <div className="space-y-2 max-h-[50vh] overflow-auto">
         {opciones.map((o) => {
           const n = sel[o] ?? 0;
+          if (BEBIDAS_POR_COMBO === 1) {
+            return (
+              <button
+                key={o}
+                type="button"
+                onClick={() => setSel(n > 0 ? {} : { [o]: 1 })}
+                aria-pressed={n > 0}
+                className={`w-full min-h-[48px] flex items-center justify-between gap-2 border rounded-xl px-3 py-2.5 text-left transition active:scale-[0.99] ${n > 0 ? "border-[#FF6B00] bg-orange-50" : "hover:bg-zinc-50"}`}
+              >
+                <span className="font-bold text-sm tracking-tight">{o}</span>
+                <span aria-hidden className={`h-6 w-6 shrink-0 rounded-full border-2 grid place-items-center ${n > 0 ? "border-[#FF6B00] bg-[#FF6B00] text-white text-xs font-black" : "border-zinc-300 text-transparent"}`}>✓</span>
+              </button>
+            );
+          }
           return (
             <div key={o} className={`flex items-center justify-between gap-2 border rounded-xl px-3 py-2 ${n > 0 ? "border-[#FF6B00] bg-orange-50" : ""}`}>
               <p className="font-bold text-sm tracking-tight min-w-0 truncate">{o}</p>

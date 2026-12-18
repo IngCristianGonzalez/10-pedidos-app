@@ -44,7 +44,7 @@ export const PRODUCTOS_MOCK: Producto[] = [
   {
     id: "p5",
     nombre: "Combo Familiar Gigi",
-    descripcion: "2 hamburguesas + papas gigantes + 2 gaseosas 400ml.",
+    descripcion: "2 hamburguesas + papas gigantes + 1 gaseosa 400ml a elección.",
     precio: 48000,
     categoria: "combos",
     imagen: "https://images.unsplash.com/photo-1550547660-d9450f859349?w=400",
