@@ -276,9 +276,9 @@ export default function PedidosPage() {
               </div>
               <button onClick={() => setShowCreate(false)} className="h-8 w-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center">×</button>
             </div>
-            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1.5fr_0.9fr] gap-0 overflow-hidden overflow-y-auto lg:overflow-hidden">
+            <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[1.5fr_0.9fr] gap-0 overflow-hidden">
               {/* Menú dentro del modal */}
-              <div className="min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r">
+              <div className="flex-1 min-h-0 flex flex-col lg:border-b-0 lg:border-r">
                 <div className="p-3 flex gap-2 overflow-x-auto shrink-0 border-b bg-zinc-50">
                   <button onClick={() => setCatMenu("todas")} className={`whitespace-nowrap px-3 py-2 rounded-full text-xs font-bold border min-h-[36px] ${catMenu==="todas" ? "bg-black text-white border-black" : "bg-white"}`}>Todas</button>
                   {categorias.map((cat) => (
@@ -286,14 +286,14 @@ export default function PedidosPage() {
                   ))}
                   <span className="ml-auto text-xs bg-white border px-2 py-1 rounded-full tabular-nums shrink-0">{productosFiltrados.length} disponibles</span>
                 </div>
-                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-3 grid grid-cols-2 gap-2 sm:gap-3 content-start">
+                <div className="scroll-visible flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-3 grid grid-cols-2 gap-2 sm:gap-3 content-start">
                   {productosFiltrados.map((p) => (
                     <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-2xl p-2 sm:p-3 hover:border-[#FF6B00] hover:bg-orange-50 active:scale-[0.99] transition flex flex-col gap-2 w-full min-w-0 overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={p.imagen} alt={p.nombre} className="w-full h-20 sm:h-24 rounded-xl object-cover shrink-0" />
                       <div className="flex-1 min-w-0 w-full flex flex-col">
                         <p className="font-bold text-sm leading-tight break-words line-clamp-2">{p.nombre}</p>
-                        <p className="text-[11px] sm:text-xs text-zinc-600 break-words whitespace-normal leading-relaxed line-clamp-2 mt-0.5">{p.descripcion}</p>
+                        <p className="text-[11px] sm:text-xs text-zinc-600 break-words whitespace-normal leading-relaxed mt-0.5">{p.descripcion}</p>
                         <div className="flex items-end justify-between gap-2 mt-auto pt-2">
                           <p className="font-black text-[#FF6B00] text-sm sm:text-base tabular-nums leading-tight">
                             {formatCOP(p.precio)}
@@ -307,7 +307,7 @@ export default function PedidosPage() {
                 </div>
               </div>
               {/* Carrito dentro del modal */}
-              <div className="min-h-0 flex flex-col p-3 sm:p-4 gap-3 overflow-auto">
+              <div className="shrink-0 max-h-[44%] lg:max-h-none lg:min-h-0 flex flex-col p-3 sm:p-4 gap-3 overflow-y-auto overscroll-contain border-t lg:border-t-0 bg-white">
                 <div className="grid grid-cols-2 gap-2 bg-zinc-100 rounded-xl p-1">
                   <button
                     type="button"
@@ -362,7 +362,7 @@ export default function PedidosPage() {
                 {carrito.length === 0 ? (
                   <p className="text-sm text-zinc-400 text-center py-6 border-2 border-dashed rounded-xl">Toca un producto para agregarlo</p>
                 ) : (
-                  <div className="space-y-2 max-h-56 overflow-auto">
+                  <div className="scroll-visible space-y-2 max-h-56 overflow-y-auto overscroll-contain">
                     {carrito.map((i) => (
                       <div key={i.id ?? i.productoId} className="flex justify-between items-center bg-zinc-50 rounded-lg p-2">
                         <div className="flex-1 min-w-0">
