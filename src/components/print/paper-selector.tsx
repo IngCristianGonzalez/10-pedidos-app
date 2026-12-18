@@ -17,6 +17,7 @@ export function PaperSizeSelector({
         <button
           key={p}
           type="button"
+          title={p === "58mm" ? "XP-80 con papel de 58mm: en el diálogo de impresión y en Preferencias de la impresora (Windows) el papel debe estar en 58mm, no 80mm" : "Papel de 80mm"}
           onClick={() => onChange(p)}
           className={`rounded-full px-3 py-1 text-xs font-semibold border transition ${
             value === p
@@ -24,7 +25,7 @@ export function PaperSizeSelector({
               : "bg-white text-zinc-600 border-zinc-300 hover:border-black"
           }`}
         >
-          {p}
+          {p === "58mm" ? "58mm · XP-80" : p}
         </button>
       ))}
     </div>

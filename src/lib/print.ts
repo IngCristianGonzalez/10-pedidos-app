@@ -51,8 +51,10 @@ export function printElement(id: string, paper: PaperSize = "80mm") {
   // Mandar el ticket al ancho de bobina completo lo recorta por el borde.
   // La caja va alineada a la izquierda (sin margin auto): el centrado dejaba
   // ~5mm de blanco a cada lado y, sumado al padding, se comía información.
+  // XP-80 con papel de 58mm: el driver (papel 58mm) ya corre el área imprimible,
+  // así que aquí no se suma offset extra; en 80mm se deja el margen del cabezal (4mm).
   const printable = paper === "58mm" ? "48mm" : "72mm";
-  const margenIzq = paper === "58mm" ? "5mm" : "4mm"; // offset del cabezal térmico centrado en la bobina
+  const margenIzq = paper === "58mm" ? "0mm" : "4mm";
 
   const iframe = document.createElement("iframe");
   iframe.id = "print-frame";
