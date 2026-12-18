@@ -205,7 +205,7 @@ export default function PedidosPage() {
         </label>
         <div className="flex items-center gap-1 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none snap-x">
           {["todos","pendiente","pagado","cancelado"].map((est) => (
-            <button key={est} onClick={() => { setFiltroEstado(est); setSoloPendientes(est==="pendiente"); setVerTodos(false); }} className={`snap-start shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border capitalize ${filtroEstado===est ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>{est==="todos" ? "Todos" : ESTADOS_LABEL[est as EstadoPedido]}</button>
+            <button key={est} onClick={() => { setFiltroEstado(est); setSoloPendientes(est==="pendiente"); setVerTodos(false); }} className={`snap-start shrink-0 whitespace-nowrap px-3 py-2 rounded-full text-xs font-bold border min-h-[36px] capitalize ${filtroEstado===est ? "bg-black text-white border-black" : "bg-white hover:bg-zinc-50"}`}>{est==="todos" ? "Todos" : ESTADOS_LABEL[est as EstadoPedido]}</button>
           ))}
         </div>
       </div>
@@ -280,23 +280,26 @@ export default function PedidosPage() {
               {/* Menú dentro del modal */}
               <div className="min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r">
                 <div className="p-3 flex gap-2 overflow-x-auto shrink-0 border-b bg-zinc-50">
-                  <button onClick={() => setCatMenu("todas")} className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border ${catMenu==="todas" ? "bg-black text-white border-black" : "bg-white"}`}>Todas</button>
+                  <button onClick={() => setCatMenu("todas")} className={`whitespace-nowrap px-3 py-2 rounded-full text-xs font-bold border min-h-[36px] ${catMenu==="todas" ? "bg-black text-white border-black" : "bg-white"}`}>Todas</button>
                   {categorias.map((cat) => (
-                    <button key={cat} onClick={() => setCatMenu(cat)} className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border capitalize ${catMenu===cat ? "bg-black text-white border-black" : "bg-white"}`}>{cat}</button>
+                    <button key={cat} onClick={() => setCatMenu(cat)} className={`whitespace-nowrap px-3 py-2 rounded-full text-xs font-bold border min-h-[36px] capitalize ${catMenu===cat ? "bg-black text-white border-black" : "bg-white"}`}>{cat}</button>
                   ))}
                   <span className="ml-auto text-xs bg-white border px-2 py-1 rounded-full tabular-nums shrink-0">{productosFiltrados.length} disponibles</span>
                 </div>
-                <div className="flex-1 overflow-auto p-2 sm:p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 content-start">
+                <div className="flex-1 overflow-auto p-2 sm:p-3 grid grid-cols-2 gap-2 sm:gap-3 content-start">
                   {productosFiltrados.map((p) => (
-                    <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-xl p-3 hover:border-[#FF6B00] hover:bg-orange-50 transition flex flex-col sm:flex-row gap-3 w-full min-w-0 overflow-hidden">
+                    <button key={p.id} onClick={() => addToCart(p.id)} className="text-left border rounded-2xl p-2 sm:p-3 hover:border-[#FF6B00] hover:bg-orange-50 active:scale-[0.99] transition flex flex-col gap-2 w-full min-w-0 overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.imagen} alt={p.nombre} className="w-full aspect-[16/10] sm:w-16 sm:h-16 rounded-lg object-cover shrink-0" />
-                      <div className="flex-1 min-w-0 overflow-hidden flex flex-col">
-                        <p className="font-bold text-[15px] sm:text-sm leading-tight break-words text-pretty">{p.nombre}</p>
-                        <p className="text-sm sm:text-xs text-zinc-600 break-words whitespace-normal leading-relaxed text-pretty mt-1">{p.descripcion}</p>
-                        <div className="flex items-center justify-between mt-2">
-                          <p className="font-black text-[#FF6B00] text-base sm:text-sm">{formatCOP(p.precio)}</p>
-                          <span className="h-8 w-8 grid place-items-center rounded-full bg-[#FF6B00] text-white font-black shrink-0">+</span>
+                      <img src={p.imagen} alt={p.nombre} className="w-full aspect-[4/3] rounded-xl object-cover shrink-0" />
+                      <div className="flex-1 min-w-0 w-full flex flex-col">
+                        <p className="font-bold text-sm leading-tight break-words line-clamp-2">{p.nombre}</p>
+                        <p className="text-[11px] sm:text-xs text-zinc-600 break-words whitespace-normal leading-relaxed line-clamp-2 mt-0.5">{p.descripcion}</p>
+                        <div className="flex items-end justify-between gap-2 mt-auto pt-2">
+                          <p className="font-black text-[#FF6B00] text-sm sm:text-base tabular-nums leading-tight">
+                            {formatCOP(p.precio)}
+                            {(() => { const q = carrito.filter((c) => c.productoId === p.id).reduce((a, c) => a + c.cantidad, 0); return q > 0 ? <span className="block sm:inline-block sm:ml-1.5 mt-0.5 sm:mt-0 text-[10px] bg-[#FF6B00] text-white px-1.5 py-0.5 rounded-full font-bold tabular-nums">{q} en el pedido</span> : null; })()}
+                          </p>
+                          <span className="h-9 w-9 grid place-items-center rounded-full bg-[#FF6B00] text-white font-black text-lg shrink-0">+</span>
                         </div>
                       </div>
                     </button>
