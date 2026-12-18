@@ -14,7 +14,7 @@ import { useNegocioConfig } from "@/lib/transferencia";
 import { whatsappPedidoUrl } from "@/lib/whatsapp";
 
 export default function LlevarPage() {
-  const { productos, crearPedido } = useStore();
+  const { productos, crearPedido, categorias: categoriasStore } = useStore();
   const { isOpen } = useHorario();
   const { datos: datosTransf } = useNegocioConfig();
   const [carrito, setCarrito] = useState<DetallePedido[]>([]);
@@ -116,7 +116,7 @@ export default function LlevarPage() {
 
   const disponibles = productos.filter((p) => p.disponible);
   const totalCarrito = calcTotal(carrito);
-  const categorias: CategoriaProducto[] = ["papas", "hamburguesas", "perros", "salchipapas", "bebidas", "combos", "otros"];
+  const categorias: CategoriaProducto[] = Array.from(new Set<CategoriaProducto>([...categoriasStore, ...disponibles.map((p) => p.categoria)]));
   const productosFiltrados = catActiva === "todas" ? disponibles : disponibles.filter((p) => p.categoria === catActiva);
 
   return (

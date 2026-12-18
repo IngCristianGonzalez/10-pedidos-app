@@ -10,16 +10,24 @@ import { Producto, CategoriaProducto } from "@/types";
 import { useAuth } from "@/lib/auth";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 
-const CATEGORIAS: CategoriaProducto[] = ["papas", "hamburguesas", "perros", "salchipapas", "bebidas", "combos", "otros"];
 
 export default function ProductosPage() {
-  const { productos, addProducto, updateProducto, deleteProducto } = useStore();
+  const { productos, categorias, addCategoria, deleteCategoria, addProducto, updateProducto, deleteProducto } = useStore();
   const { user } = useAuth();
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState<string>("todas");
   const [editing, setEditing] = useState<Producto | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [nuevaCat, setNuevaCat] = useState("");
+  const [creandoCat, setCreandoCat] = useState(false);
+  const handleCrearCat = async () => {
+    if (!nuevaCat.trim() || creandoCat) return;
+    setCreandoCat(true);
+    const r = await addCategoria(nuevaCat);
+    setCreandoCat(false);
+    if (r.ok) setNuevaCat("");
+  };
   const [form, setForm] = useState<Omit<Producto, "id" | "createdAt">>({
     nombre: "",
     descripcion: "",
@@ -83,9 +91,35 @@ export default function ProductosPage() {
         <Input placeholder="Buscar papas, hamburguesa..." value={query} onChange={(e) => setQuery(e.target.value)} className="md:max-w-sm" />
         <Select value={cat} onChange={(e) => setCat(e.target.value)}>
           <option value="todas">Todas las categorías</option>
-          {CATEGORIAS.map((c) => <option key={c} value={c} className="capitalize">{c}</option>)}
+          {categorias.map((c) => <option key={c} value={c} className="capitalize">{c}</option>)}
         </Select>
       </div>
+
+      {canEdit && (
+        <Card className="border-blue-200/70">
+          <CardContent className="pt-4 space-y-3">
+            <p className="font-black tracking-tight text-sm">Categorías del menú</p>
+            <p className="text-xs text-zinc-500">Crea las tuyas (ej. pizzas, postres, jugos). Las bebidas van aparte: si creas la categoría <b>bebidas</b>, al pedir un combo se escogen de ahí.</p>
+            <div className="flex flex-wrap gap-1.5">
+              {categorias.map((c) => {
+                const n = productos.filter((x) => x.categoria === c).length;
+                return (
+                  <span key={c} className="inline-flex items-center gap-1.5 bg-zinc-100 border rounded-full pl-3 pr-1.5 py-1 text-xs font-bold capitalize">
+                    {c} <span className="text-zinc-400 tabular-nums">({n})</span>
+                    {c !== "otros" && (
+                      <button type="button" onClick={() => deleteCategoria(c)} aria-label={`Eliminar categoría ${c}`} title={`Eliminar ${c}`} className="h-6 w-6 grid place-items-center rounded-full bg-white border text-red-600 hover:bg-red-50 font-black">×</button>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <div className="flex gap-2">
+              <Input value={nuevaCat} onChange={(e) => setNuevaCat(e.target.value)} placeholder="Nueva categoría, ej: pizzas" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleCrearCat(); } }} className="max-w-xs" />
+              <Button type="button" variant="secondary" disabled={creandoCat || !nuevaCat.trim()} onClick={handleCrearCat}>{creandoCat ? "Creando..." : "+ Crear categoría"}</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {showForm && canEdit && (
         <Card className="border-[#FF6B00]/30">
@@ -103,7 +137,7 @@ export default function ProductosPage() {
               <div>
                 <Label>Categoría</Label>
                 <Select value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value as CategoriaProducto })}>
-                  {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
+                  {Array.from(new Set([...categorias, form.categoria])).map((c) => <option key={c} value={c} className="capitalize">{c}</option>)}
                 </Select>
               </div>
               <div>

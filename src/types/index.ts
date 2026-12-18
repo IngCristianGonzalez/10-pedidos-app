@@ -7,7 +7,10 @@ export type Usuario = {
   rol: Rol;
 };
 
-export type CategoriaProducto = "papas" | "hamburguesas" | "perros" | "salchipapas" | "bebidas" | "combos" | "otros";
+/** Categoría administrable desde Productos (ids en minúscula, ej. "bebidas"). */
+export type CategoriaProducto = string;
+
+export const CATEGORIAS_DEFAULT: CategoriaProducto[] = ["papas", "hamburguesas", "perros", "salchipapas", "bebidas", "combos", "otros"];
 
 export type Producto = {
   id: string;

@@ -25,6 +25,11 @@ export type MesaRow = {
   pedido_activo_ids: string[];
   updated_at: string;
 };
+export type CategoriaRow = {
+  id: string;
+  nombre: string;
+  orden: number;
+};
 export type ProductoRow = {
   id: string;
   nombre: string;
@@ -87,6 +92,9 @@ export function mapMesa(row: MesaRow): Mesa {
     pedidoActivoIds: (row.pedido_activo_ids as string[]) ?? [],
     updatedAt: row.updated_at,
   };
+}
+export function mapCategoria(row: CategoriaRow): CategoriaRow {
+  return { id: row.id, nombre: row.nombre, orden: row.orden ?? 0 };
 }
 export function mapProducto(row: ProductoRow): Producto {
   return {
@@ -151,6 +159,9 @@ export function mapFactura(row: FacturaRow): Factura {
 // ----- Mappers App -> DB -----
 export function toMesaRow(m: Mesa): MesaRow {
   return { id: m.id, numero: m.numero, estado: m.estado, capacidad: m.capacidad, pedido_activo_ids: m.pedidoActivoIds, updated_at: m.updatedAt };
+}
+export function toCategoriaRow(c: CategoriaRow): CategoriaRow {
+  return { id: c.id, nombre: c.nombre, orden: c.orden };
 }
 export function toProductoRow(p: Producto): ProductoRow {
   return { id: p.id, nombre: p.nombre, descripcion: p.descripcion, precio: p.precio, categoria: p.categoria, imagen: p.imagen, disponible: p.disponible, created_at: p.createdAt };

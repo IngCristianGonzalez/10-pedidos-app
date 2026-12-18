@@ -1,6 +1,7 @@
 "use client";
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { Producto, Pedido, DetallePedido, Mesa, TicketCocina, Factura, EstadoPedido, MedioPago, normalizarEstadoPedido } from "@/types";
+import { Producto, Pedido, DetallePedido, Mesa, TicketCocina, Factura, EstadoPedido, MedioPago, normalizarEstadoPedido, CATEGORIAS_DEFAULT, CategoriaProducto } from "@/types";
+import { slugCategoria } from "@/lib/utils";
 import { PRODUCTOS_MOCK, PEDIDOS_MOCK, MESAS_MOCK } from "./mock-data";
 import {
   getSupabase,
@@ -17,6 +18,7 @@ const STORAGE_PEDIDOS = "gigi_pedidos";
 const STORAGE_MESAS = "gigi_mesas";
 const STORAGE_TICKETS = "gigi_tickets_cocina";
 const STORAGE_FACTURAS = "gigi_facturas";
+const STORAGE_CATEGORIAS = "gigi_categorias";
 
 type StoreContextType = {
   productos: Producto[];
@@ -26,6 +28,9 @@ type StoreContextType = {
   facturas: Factura[];
   hydrated: boolean;
   supabaseEnabled: boolean;
+  categorias: CategoriaProducto[];
+  addCategoria: (nombre: string) => Promise<{ ok: boolean; error?: string }>;
+  deleteCategoria: (id: CategoriaProducto) => Promise<{ ok: boolean; error?: string }>;
   addProducto: (p: Producto) => Promise<{ ok: boolean; error?: string }>;
   updateProducto: (id: string, data: Partial<Producto>) => Promise<{ ok: boolean; error?: string }>;
   deleteProducto: (id: string) => Promise<{ ok: boolean; error?: string }>;
@@ -72,6 +77,7 @@ async function apiMut<T>(path: string, init?: RequestInit): Promise<{ ok: true; 
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [productos, setProductos] = useState<Producto[]>(PRODUCTOS_MOCK);
+  const [categorias, setCategorias] = useState<CategoriaProducto[]>(CATEGORIAS_DEFAULT);
   const [pedidos, setPedidos] = useState<Pedido[]>(PEDIDOS_MOCK);
   const [mesas, setMesas] = useState<Mesa[]>(MESAS_MOCK);
   const [ticketsCocina, setTicketsCocina] = useState<TicketCocina[]>([]);
@@ -104,12 +110,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const sb = getSupabase();
       if (sb && isSupabaseConfigured) {
         try {
-          const [mesasRes, productosRes, pedidosRes, ticketsRes, facturasRes] = await Promise.all([
+          const [mesasRes, productosRes, pedidosRes, ticketsRes, facturasRes, categoriasRes] = await Promise.all([
             sb.from("mesas").select("*").order("numero", { ascending: true }),
             sb.from("productos").select("*").order("created_at", { ascending: false }),
             sb.from("pedidos").select("*").order("created_at", { ascending: false }),
             sb.from("tickets_cocina").select("*").order("created_at", { ascending: false }),
             sb.from("facturas").select("*").order("created_at", { ascending: false }),
+            sb.from("categorias").select("*").order("orden", { ascending: true }),
           ]);
           if (cancelled) return;
           if (mesasRes.error) console.error("[Supabase] mesas:", mesasRes.error.message);
@@ -168,6 +175,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }
           if (ticketsRes.data) setTicketsCocina(ticketsRes.data.map((r: unknown) => mapTicket(r as Parameters<typeof mapTicket>[0])));
           if (facturasRes.data) setFacturas(facturasRes.data.map((r: unknown) => mapFactura(r as Parameters<typeof mapFactura>[0])));
+          // Categorías: solo si la tabla existe y trae filas; si no, quedan las de por defecto
+          if (categoriasRes.data && categoriasRes.data.length > 0 && !categoriasRes.error) {
+            setCategorias(categoriasRes.data.map((r: unknown) => (r as { id: string }).id));
+          }
         } catch (e) {
           console.error("[Supabase] load error, fallback localStorage:", e);
           fallbackLocal();
@@ -184,11 +195,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const sm = localStorage.getItem(STORAGE_MESAS);
         const st = localStorage.getItem(STORAGE_TICKETS);
         const sf = localStorage.getItem(STORAGE_FACTURAS);
+        const sc = localStorage.getItem(STORAGE_CATEGORIAS);
         if (sp) setProductos(JSON.parse(sp));
         if (sd) setPedidos((JSON.parse(sd) as Pedido[]).map((p) => ({ ...p, estado: normalizarEstadoPedido(p.estado) }))); // pedidos viejos con estados de preparación -> pendiente
         if (sm) setMesas(JSON.parse(sm));
         if (st) setTicketsCocina(JSON.parse(st));
         if (sf) setFacturas(JSON.parse(sf));
+        if (sc) { try { const arr = JSON.parse(sc); if (Array.isArray(arr) && arr.length) setCategorias(arr); } catch {} }
       } catch {}
     }
     load();
@@ -218,6 +231,45 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!hydrated) return;
     localStorage.setItem(STORAGE_FACTURAS, JSON.stringify(facturas));
   }, [facturas, hydrated]);
+  useEffect(() => {
+    if (!hydrated) return;
+    localStorage.setItem(STORAGE_CATEGORIAS, JSON.stringify(categorias));
+  }, [categorias, hydrated]);
+
+  const addCategoria = async (nombre: string) => {
+    const id = slugCategoria(nombre);
+    if (!id) { mostrarToast("error", "Escribe un nombre de categoría válido"); return { ok: false, error: "Nombre inválido" }; }
+    if (categorias.includes(id)) { mostrarToast("error", `La categoría "${nombre}" ya existe`); return { ok: false, error: "Ya existe" }; }
+    const display = nombre.trim();
+    setCategorias((prev) => [...prev, id]);
+    const r = await conCarga("Creando categoría...", () => apiMut("/api/categorias", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, nombre: display, orden: categorias.length + 1 }),
+    }));
+    if (!r.ok) {
+      setCategorias((prev) => prev.filter((c) => c !== id));
+      mostrarToast("error", `No se creó la categoría: ${r.error}. Si la tabla aún no existe, corre el SQL de categorias en Supabase.`);
+      return { ok: false, error: r.error };
+    }
+    mostrarToast("ok", `Categoría "${display}" creada`);
+    return { ok: true };
+  };
+  const deleteCategoria = async (id: CategoriaProducto) => {
+    if (id === "otros") { mostrarToast("error", "La categoría Otros no se puede eliminar"); return { ok: false, error: "Protegida" }; }
+    const enUso = productos.filter((p) => p.categoria === id).length;
+    if (enUso > 0) { mostrarToast("error", `No se puede eliminar: ${enUso} producto(s) usan "${id}". Cámbialos de categoría primero.`); return { ok: false, error: "En uso" }; }
+    const idx = categorias.indexOf(id);
+    setCategorias((prev) => prev.filter((c) => c !== id));
+    const r = await conCarga("Eliminando categoría...", () => apiMut(`/api/categorias?id=${encodeURIComponent(id)}`, { method: "DELETE" }));
+    if (!r.ok) {
+      setCategorias((prev) => { const n = [...prev]; n.splice(Math.min(idx, n.length), 0, id); return n; });
+      mostrarToast("error", `No se eliminó la categoría: ${r.error}`);
+      return { ok: false, error: r.error };
+    }
+    mostrarToast("ok", "Categoría eliminada");
+    return { ok: true };
+  };
 
   const addProducto = async (p: Producto) => {
     setProductos((prev) => [p, ...prev]);
@@ -431,12 +483,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(STORAGE_MESAS);
     localStorage.removeItem(STORAGE_TICKETS);
     localStorage.removeItem(STORAGE_FACTURAS);
+    setCategorias(CATEGORIAS_DEFAULT);
+    localStorage.removeItem(STORAGE_CATEGORIAS);
   };
 
   return (
     <StoreContext.Provider
       value={{
         productos,
+        categorias,
+        addCategoria,
+        deleteCategoria,
         pedidos,
         mesas,
         ticketsCocina,

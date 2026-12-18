@@ -19,7 +19,7 @@ import { whatsappPedidoUrl } from "@/lib/whatsapp";
 export default function MesaPublicPage() {
   const params = useParams<{ mesaId: string }>();
   const idOrNumero = decodeURIComponent(params.mesaId || "");
-  const { mesas, productos, pedidos, crearPedido } = useStore();
+  const { mesas, productos, pedidos, crearPedido, categorias: categoriasStore } = useStore();
   const { isOpen } = useHorario();
   const [carrito, setCarrito] = useState<DetallePedido[]>([]);
   const [comboPendiente, setComboPendiente] = useState<Producto | null>(null);
@@ -85,7 +85,7 @@ export default function MesaPublicPage() {
 
   const disponibles = productos.filter((p) => p.disponible);
   const totalCarrito = calcTotal(carrito);
-  const categorias: CategoriaProducto[] = ["papas", "hamburguesas", "perros", "salchipapas", "bebidas", "combos", "otros"];
+  const categorias: CategoriaProducto[] = Array.from(new Set<CategoriaProducto>([...categoriasStore, ...disponibles.map((p) => p.categoria)]));
   const productosFiltrados = catActiva === "todas" ? disponibles : disponibles.filter((p) => p.categoria === catActiva);
 
   return (

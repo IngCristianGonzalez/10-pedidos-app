@@ -140,6 +140,25 @@ insert into productos (id, nombre, descripcion, precio, categoria, imagen, dispo
 ('p8','Mazorquita Gigi','Maíz tierno, pollo, queso, papas, salsas - estilo desgranado.',22000,'otros','https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',true,now())
 on conflict (id) do nothing;
 
+-- Categorías del menú (administrables en Productos; el menú público las lee)
+create table if not exists categorias (
+  id text primary key,
+  nombre text not null,
+  orden int not null default 0
+);
+alter table categorias enable row level security;
+drop policy if exists "lectura anonima" on categorias;
+create policy "lectura anonima" on categorias for select to anon using (true);
+insert into categorias (id, nombre, orden) values
+('papas','Papas',1),
+('hamburguesas','Hamburguesas',2),
+('perros','Perros',3),
+('salchipapas','Salchipapas',4),
+('bebidas','Bebidas',5),
+('combos','Combos',6),
+('otros','Otros',7)
+on conflict (id) do nothing;
+
 -- Horario compartido del negocio (lo edita el admin en Cuenta, lo ven todos los dispositivos)
 create table if not exists negocio_horario (
   id text primary key,

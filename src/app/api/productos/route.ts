@@ -8,7 +8,7 @@ const ProductoSchema = z.object({
   nombre: z.string().min(1).max(120),
   descripcion: z.string().max(500).default(""),
   precio: z.number().int().nonnegative().max(10_000_000),
-  categoria: z.enum(["papas", "hamburguesas", "perros", "salchipapas", "bebidas", "combos", "otros"]),
+  categoria: z.string().min(1).max(40),
   imagen: z.string().max(2000).default(""),
   disponible: z.boolean(),
   createdAt: z.string().optional(),
@@ -21,7 +21,7 @@ const PatchSchema = z.object({
       nombre: z.string().min(1).max(120).optional(),
       descripcion: z.string().max(500).optional(),
       precio: z.number().int().nonnegative().max(10_000_000).optional(),
-      categoria: z.enum(["papas", "hamburguesas", "perros", "salchipapas", "bebidas", "combos", "otros"]).optional(),
+      categoria: z.string().min(1).max(40).optional(),
       imagen: z.string().max(2000).optional(),
       disponible: z.boolean().optional(),
     })
