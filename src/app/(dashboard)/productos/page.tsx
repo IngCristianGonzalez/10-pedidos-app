@@ -23,6 +23,7 @@ export default function ProductosPage() {
   const [catAntesCombo, setCatAntesCombo] = useState<CategoriaProducto>("otros");
   const [creandoCat, setCreandoCat] = useState(false);
   const [subiendoImg, setSubiendoImg] = useState(false);
+  const [arrastrando, setArrastrando] = useState(false);
   const [avisoImg, setAvisoImg] = useState<string | null>(null);
   const handleSubirImagen = async (f: File) => {
     setSubiendoImg(true);
@@ -193,14 +194,28 @@ export default function ProductosPage() {
                 <Label>Imagen del producto</Label>
                 <Input value={form.imagen} onChange={(e) => setForm({ ...form, imagen: e.target.value })} placeholder="https://... o sube el archivo abajo" />
                 <p className="text-xs text-zinc-400 mt-1">Vacío = imagen por defecto. Puedes pegar una URL o subir el archivo: queda guardado en Supabase Storage.</p>
-                <Input
+                <label
+                  htmlFor="producto-imagen-file"
+                  onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
+                  onDragLeave={() => setArrastrando(false)}
+                  onDrop={(e) => { e.preventDefault(); setArrastrando(false); const f = e.dataTransfer.files?.[0]; if (f && !subiendoImg) void handleSubirImagen(f); }}
+                  className={`mt-2 flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition cursor-pointer ${arrastrando ? "border-[#FF6B00] bg-orange-50" : "border-zinc-300 bg-zinc-50/60 hover:border-[#FF6B00]/60 hover:bg-orange-50/50"} ${subiendoImg ? "opacity-60 pointer-events-none" : ""}`}
+                >
+                  <span className={`h-11 w-11 grid place-items-center rounded-full ${arrastrando ? "bg-[#FF6B00] text-white" : "bg-white border border-zinc-200 text-[#FF6B00]"}`} aria-hidden>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4m0 0L8 8m4-4 4 4" /><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg>
+                  </span>
+                  <span className="text-sm font-black tracking-tight">{subiendoImg ? "Subiendo imagen..." : arrastrando ? "Suelta la imagen aquí" : "Haz clic o arrastra la imagen aquí"}</span>
+                  <span className="text-xs text-zinc-400">Foto de tu teléfono o computador · máx. 25MB · se guarda en Supabase Storage</span>
+                </label>
+                <input
+                  id="producto-imagen-file"
                   type="file"
                   accept="image/*"
                   disabled={subiendoImg}
+                  className="sr-only"
                   aria-label="Subir imagen del producto"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleSubirImagen(f); e.target.value = ""; }}
                 />
-                <p className="text-xs text-zinc-400 mt-1">{subiendoImg ? "Subiendo imagen..." : "Foto de tu teléfono o computador (máx. 25MB). Al subirla, la URL se pone sola arriba."}</p>
                 {form.imagen && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={form.imagen} alt="Imagen del producto" className="mt-2 h-28 w-auto rounded-xl object-cover border" />
