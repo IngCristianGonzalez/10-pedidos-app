@@ -32,12 +32,27 @@ export function normalizarEstadoPedido(estado: unknown): EstadoPedido {
 export type MedioPago = "efectivo" | null; // único método válido: efectivo
 
 export type DetallePedido = {
+  /** Id de línea en el carrito (permite 2 líneas del mismo producto con bebidas distintas). */
+  id?: string;
   productoId: string;
   nombre: string;
   precio: number;
   cantidad: number;
   subtotal: number;
+  /** Solo combos: bebidas elegidas por unidad (ej. ["Coca-Cola 400ml", "Manzana 400ml"]). */
+  bebidas?: string[];
 };
+
+/** Bebidas que incluye cada combo (el cliente las escoge al agregar). */
+export const BEBIDAS_POR_COMBO = 2;
+
+/** "Coca-Cola x2, Manzana x2" considerando la cantidad de combos de la línea. */
+export function resumenBebidas(item: DetallePedido): string {
+  if (!item.bebidas?.length) return "";
+  const counts = new Map<string, number>();
+  item.bebidas.forEach((b) => counts.set(b, (counts.get(b) ?? 0) + item.cantidad));
+  return Array.from(counts.entries()).map(([b, n]) => (n > 1 ? `${b} x${n}` : b)).join(", ");
+}
 
 export type EstadoMesa = "disponible" | "ocupada" | "reservada";
 

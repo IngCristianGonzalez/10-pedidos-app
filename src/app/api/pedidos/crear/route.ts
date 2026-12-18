@@ -8,6 +8,8 @@ const ItemSchema = z.object({
   nombre: z.string().min(1),
   precio: z.number().int().nonnegative(),
   cantidad: z.number().int().positive(),
+  id: z.string().max(80).optional(),
+  bebidas: z.array(z.string().min(1).max(60)).max(10).optional(),
 });
 
 const BodySchema = z.object({

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label, PrecioCOPInput } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ESTADOS_COLOR, ESTADOS_LABEL } from "@/types";
+import { ESTADOS_COLOR, ESTADOS_LABEL, resumenBebidas } from "@/types";
 import { TicketCocinaPrint } from "@/components/print/ticket-cocina";
 import { FacturaPrint } from "@/components/print/factura";
 import { printElement, usePaperSize } from "@/lib/print";
@@ -153,7 +153,7 @@ export default function CajaPage() {
                 <div className="bg-zinc-50 rounded-xl p-3 space-y-1">
                   {selected.items.map((i) => (
                     <div key={i.productoId} className="flex justify-between text-sm">
-                      <span>{i.cantidad}x {i.nombre}</span><span>{formatCOP(i.subtotal)}</span>
+                      <span>{i.cantidad}x {i.nombre}{i.bebidas && i.bebidas.length > 0 && <span className="block text-[11px] font-bold text-[#FF6B00]">Bebidas: {resumenBebidas(i)}</span>}</span><span>{formatCOP(i.subtotal)}</span>
                     </div>
                   ))}
                   <div className="border-t pt-2 flex justify-between font-black text-lg">

@@ -5,7 +5,7 @@ import { PaperSizeSelector } from "@/components/print/paper-selector";
 import { TicketCocinaPrint } from "@/components/print/ticket-cocina";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ESTADOS_COLOR, ESTADOS_LABEL } from "@/types";
+import { ESTADOS_COLOR, ESTADOS_LABEL, resumenBebidas } from "@/types";
 import { formatDate } from "@/lib/utils";
 import { useEffect, useState } from "react";
 
@@ -59,7 +59,7 @@ export default function CocinaPage() {
               <ul className="mt-3 space-y-1">
                 {p.items.map((i) => (
                   <li key={i.productoId} className="flex justify-between text-[13px] bg-zinc-50 rounded-xl px-2.5 py-1.5">
-                    <span className="tracking-tight">{i.cantidad}x {i.nombre}</span><span className="font-semibold tabular-nums">{i.cantidad}</span>
+                    <span className="tracking-tight">{i.cantidad}x {i.nombre}{i.bebidas && i.bebidas.length > 0 && <span className="block text-[11px] font-bold text-[#FF6B00]">Bebidas: {resumenBebidas(i)}</span>}</span><span className="font-semibold tabular-nums">{i.cantidad}</span>
                   </li>
                 ))}
               </ul>

@@ -1,7 +1,7 @@
 "use client";
 import { formatDate } from "@/lib/utils";
 import type { PaperSize } from "@/lib/print";
-import { TicketCocina } from "@/types";
+import { resumenBebidas, TicketCocina } from "@/types";
 
 export function TicketCocinaPrint({
   ticket,
@@ -35,8 +35,11 @@ export function TicketCocinaPrint({
       </div>
       <div className="space-y-0">
         {ticket.items.map((i) => (
-          <div key={i.productoId} className="flex justify-between gap-3 border-b border-dotted border-black/30" style={{ padding: "7px 0" }}>
-            <span className="font-black break-words" style={{ fontSize: small ? "12.5px" : "13.5px" }}>{i.cantidad}× {i.nombre}</span>
+          <div key={`${i.productoId}-${i.bebidas ? i.bebidas.join("|") : ""}`} className="flex justify-between gap-3 border-b border-dotted border-black/30" style={{ padding: "7px 0" }}>
+            <span className="break-words" style={{ fontSize: small ? "12.5px" : "13.5px" }}>
+              <span className="font-black block">{i.cantidad}× {i.nombre}</span>
+              {i.bebidas && i.bebidas.length > 0 && <span className="font-bold block" style={{ fontSize: small ? "10.5px" : "11.5px" }}>Bebidas: {resumenBebidas(i)}</span>}
+            </span>
             <span className="font-black shrink-0 tabular-nums" style={{ fontSize: small ? "12.5px" : "13.5px" }}>{i.cantidad}</span>
           </div>
         ))}

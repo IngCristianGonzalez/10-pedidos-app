@@ -1,5 +1,5 @@
 "use client";
-import type { DetallePedido } from "@/types";
+import { resumenBebidas, type DetallePedido } from "@/types";
 import { formatCOP } from "./utils";
 
 /** Normaliza a solo dígitos con indicativo Colombia (57) para wa.me */
@@ -22,7 +22,7 @@ export function whatsappPedidoUrl(opts: {
 }): string {
   const num = normalizarWhatsApp(opts.numero);
   const total = opts.items.reduce((a, i) => a + i.subtotal, 0);
-  const lineas = opts.items.map((i) => `- ${i.cantidad}x ${i.nombre} (${formatCOP(i.subtotal)})`);
+  const lineas = opts.items.map((i) => `- ${i.cantidad}x ${i.nombre}${i.bebidas && i.bebidas.length > 0 ? ` [Bebidas: ${resumenBebidas(i)}]` : ""} (${formatCOP(i.subtotal)})`);
   const partes = [
     `Hola Gigi Papas, quiero hacer un pedido${opts.pedidoId ? ` ${opts.pedidoId}` : ""}:`,
     ...(opts.mesa ? [`Mesa: ${opts.mesa}`] : []),

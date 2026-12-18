@@ -6,7 +6,8 @@ import { formatCOP } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea, Label } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { DetallePedido, ESTADOS_COLOR, ESTADOS_LABEL, CategoriaProducto } from "@/types";
+import { DetallePedido, ESTADOS_COLOR, ESTADOS_LABEL, CategoriaProducto, Producto, resumenBebidas } from "@/types";
+import { ComboBebidasModal, opcionesBebidas } from "@/components/combo-bebidas-modal";
 import { AlertModal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
@@ -21,6 +22,7 @@ export default function MesaPublicPage() {
   const { mesas, productos, pedidos, crearPedido } = useStore();
   const { isOpen } = useHorario();
   const [carrito, setCarrito] = useState<DetallePedido[]>([]);
+  const [comboPendiente, setComboPendiente] = useState<Producto | null>(null);
   const [notas, setNotas] = useState("");
   const [ok, setOk] = useState<string | null>(null);
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
@@ -31,18 +33,27 @@ export default function MesaPublicPage() {
   const pedidosMesa = mesa ? pedidos.filter((p) => p.mesa === mesa.numero || p.mesaId === mesa.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : [];
   const pedidoActivo = pedidosMesa.find((p) => !["pagado", "cancelado"].includes(p.estado));
 
+  const agregarLinea = (p: Producto, bebidas?: string[]) => {
+    const sig = (arr?: string[]) => [...(arr ?? [])].sort().join("|");
+    setCarrito((prev) => {
+      const idx = prev.findIndex((i) => i.productoId === p.id && sig(i.bebidas) === sig(bebidas));
+      if (idx >= 0) {
+        const n = [...prev];
+        const it = n[idx];
+        n[idx] = { ...it, cantidad: it.cantidad + 1, subtotal: (it.cantidad + 1) * it.precio };
+        return n;
+      }
+      return [...prev, { id: `${p.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, productoId: p.id, nombre: p.nombre, precio: p.precio, cantidad: 1, subtotal: p.precio, ...(bebidas ? { bebidas } : {}) }];
+    });
+  };
   const addToCart = (productoId: string) => {
     const p = productos.find((x) => x.id === productoId);
     if (!p || !p.disponible) return;
-    setCarrito((prev) => {
-      const found = prev.find((i) => i.productoId === p.id);
-      if (found) return prev.map((i) => (i.productoId === p.id ? { ...i, cantidad: i.cantidad + 1, subtotal: (i.cantidad + 1) * p.precio } : i));
-      return [...prev, { productoId: p.id, nombre: p.nombre, precio: p.precio, cantidad: 1, subtotal: p.precio }];
-    });
+    if (p.categoria === "combos") { setComboPendiente(p); return; } // primero escoge las bebidas
+    agregarLinea(p);
   };
-  const updateQty = (productoId: string, qty: number) => {
-    if (qty <= 0) setCarrito((prev) => prev.filter((i) => i.productoId !== productoId));
-    else setCarrito((prev) => prev.map((i) => (i.productoId === productoId ? { ...i, cantidad: qty, subtotal: qty * i.precio } : i)));
+  const updateQty = (id: string, cantidad: number) => {
+    setCarrito((prev) => (cantidad <= 0 ? prev.filter((i) => (i.id ?? i.productoId) !== id) : prev.map((i) => ((i.id ?? i.productoId) === id ? { ...i, cantidad, subtotal: cantidad * i.precio } : i))));
   };
 
   const handlePedir = async () => {
@@ -215,16 +226,17 @@ export default function MesaPublicPage() {
             {carrito.length === 0 ? <p className="text-sm text-zinc-400 text-center py-6 border-2 border-dashed rounded-2xl">Carrito vacio toca un producto</p> : (
               <div className="space-y-2 max-h-64 overflow-auto">
                 {carrito.map((i) => (
-                  <div key={i.productoId} className="flex justify-between items-center bg-zinc-50 rounded-xl p-2.5">
+                  <div key={i.id ?? i.productoId} className="flex justify-between items-center bg-zinc-50 rounded-xl p-2.5">
                     <div className="flex-1">
                       <p className="font-medium text-sm tracking-tight">{i.nombre}</p>
+                      {i.bebidas && i.bebidas.length > 0 && <p className="text-[11px] font-bold text-[#FF6B00]">Bebidas: {resumenBebidas(i)}</p>}
                       <p className="text-xs text-zinc-500">{formatCOP(i.precio)} x {i.cantidad} = {formatCOP(i.subtotal)}</p>
                     </div>
                     <div className="flex items-center gap-1">
-                      <Button size="sm" variant="outline" onClick={() => updateQty(i.productoId, i.cantidad - 1)}>-</Button>
+                      <Button size="sm" variant="outline" onClick={() => updateQty(i.id ?? i.productoId, i.cantidad - 1)}>-</Button>
                       <span className="w-6 text-center text-sm font-semibold tabular-nums">{i.cantidad}</span>
-                      <Button size="sm" variant="outline" onClick={() => updateQty(i.productoId, i.cantidad + 1)}>+</Button>
-                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-600" aria-label={`Quitar ${i.nombre}`} onClick={() => updateQty(i.productoId, 0)}>×</Button>
+                      <Button size="sm" variant="outline" onClick={() => updateQty(i.id ?? i.productoId, i.cantidad + 1)}>+</Button>
+                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-600" aria-label={`Quitar ${i.nombre}`} onClick={() => updateQty(i.id ?? i.productoId, 0)}>×</Button>
                     </div>
                   </div>
                 ))}
@@ -249,6 +261,12 @@ export default function MesaPublicPage() {
           </button>
         </div>
       )}
+      <ComboBebidasModal
+        producto={comboPendiente}
+        opciones={opcionesBebidas(productos)}
+        onClose={() => setComboPendiente(null)}
+        onConfirm={(bebidas) => { if (comboPendiente) agregarLinea(comboPendiente, bebidas); setComboPendiente(null); }}
+      />
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title="Falta agregar productos" description={alertMsg ?? ""} />
     </div>
   );

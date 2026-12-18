@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea, Label, Select } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { DetallePedido, EstadoPedido, ESTADOS_COLOR, ESTADOS_LABEL, Pedido } from "@/types";
+import { DetallePedido, EstadoPedido, ESTADOS_COLOR, ESTADOS_LABEL, Pedido, Producto, resumenBebidas } from "@/types";
+import { ComboBebidasModal, opcionesBebidas } from "@/components/combo-bebidas-modal";
 import { ConfirmModal, AlertModal } from "@/components/ui/modal";
 import { TicketCocinaPrint } from "@/components/print/ticket-cocina";
 import { printElement, usePaperSize } from "@/lib/print";
@@ -25,6 +26,7 @@ export default function PedidosPage() {
   const [ultimoWa, setUltimoWa] = useState<string | null>(null);
   const [notas, setNotas] = useState("");
   const [carrito, setCarrito] = useState<DetallePedido[]>([]);
+  const [comboPendiente, setComboPendiente] = useState<Producto | null>(null);
   // UX: pendientes y recientes por defecto para todos
   const [filtroEstado, setFiltroEstado] = useState<string>("pendiente");
   const [soloPendientes, setSoloPendientes] = useState(true);
@@ -49,19 +51,27 @@ export default function PedidosPage() {
     return disp.filter((p) => p.categoria === catMenu);
   }, [productos, catMenu]);
 
+  const agregarLinea = (p: Producto, bebidas?: string[]) => {
+    const sig = (arr?: string[]) => [...(arr ?? [])].sort().join("|");
+    setCarrito((prev) => {
+      const idx = prev.findIndex((i) => i.productoId === p.id && sig(i.bebidas) === sig(bebidas));
+      if (idx >= 0) {
+        const n = [...prev];
+        const it = n[idx];
+        n[idx] = { ...it, cantidad: it.cantidad + 1, subtotal: (it.cantidad + 1) * it.precio };
+        return n;
+      }
+      return [...prev, { id: `${p.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, productoId: p.id, nombre: p.nombre, precio: p.precio, cantidad: 1, subtotal: p.precio, ...(bebidas ? { bebidas } : {}) }];
+    });
+  };
   const addToCart = (productoId: string) => {
     const p = productos.find((x) => x.id === productoId);
     if (!p || !p.disponible) return;
-    setCarrito((prev) => {
-      const found = prev.find((i) => i.productoId === p.id);
-      if (found) return prev.map((i) => (i.productoId === p.id ? { ...i, cantidad: i.cantidad + 1, subtotal: (i.cantidad + 1) * p.precio } : i));
-      return [...prev, { productoId: p.id, nombre: p.nombre, precio: p.precio, cantidad: 1, subtotal: p.precio }];
-    });
+    if (p.categoria === "combos") { setComboPendiente(p); return; } // primero escoge las bebidas
+    agregarLinea(p);
   };
-
-  const updateQty = (productoId: string, qty: number) => {
-    if (qty <= 0) setCarrito((prev) => prev.filter((i) => i.productoId !== productoId));
-    else setCarrito((prev) => prev.map((i) => (i.productoId === productoId ? { ...i, cantidad: qty, subtotal: qty * i.precio } : i)));
+  const updateQty = (id: string, cantidad: number) => {
+    setCarrito((prev) => (cantidad <= 0 ? prev.filter((i) => (i.id ?? i.productoId) !== id) : prev.map((i) => ((i.id ?? i.productoId) === id ? { ...i, cantidad, subtotal: cantidad * i.precio } : i))));
   };
 
   const handleCrear = async () => {
@@ -236,7 +246,7 @@ export default function PedidosPage() {
                   <span className="text-xs font-bold text-[#FF6B00]">{formatCOP(p.total)}</span>
                   {p.esQr && <span className="text-[10px] bg-purple-100 border border-purple-200 text-purple-700 px-1.5 py-0.5 rounded-full font-bold">QR</span>}
                 </div>
-                <p className="text-xs text-zinc-600 line-clamp-2">{p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(" · ")}</p>
+                <p className="text-xs text-zinc-600 line-clamp-2">{p.items.map((i) => `${i.cantidad}× ${i.nombre}${i.bebidas && i.bebidas.length > 0 ? ` (Bebidas: ${resumenBebidas(i)})` : ""}`).join(" · ")}</p>
                 <p className="text-[11px] text-zinc-400 truncate">{formatDate(p.createdAt)} · {p.notas || "sin notas"}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {p.estado === "pendiente" && (
@@ -351,16 +361,17 @@ export default function PedidosPage() {
                 ) : (
                   <div className="space-y-2 max-h-56 overflow-auto">
                     {carrito.map((i) => (
-                      <div key={i.productoId} className="flex justify-between items-center bg-zinc-50 rounded-lg p-2">
+                      <div key={i.id ?? i.productoId} className="flex justify-between items-center bg-zinc-50 rounded-lg p-2">
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold text-sm truncate">{i.nombre}</p>
+                      {i.bebidas && i.bebidas.length > 0 && <p className="text-[11px] font-bold text-[#FF6B00]">Bebidas: {resumenBebidas(i)}</p>}
                           <p className="text-xs text-zinc-500">{formatCOP(i.precio)} × {i.cantidad} = {formatCOP(i.subtotal)}</p>
                         </div>
                         <div className="flex items-center gap-1">
-                          <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => updateQty(i.productoId, i.cantidad - 1)}>-</Button>
+                          <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => updateQty(i.id ?? i.productoId, i.cantidad - 1)}>-</Button>
                           <span className="w-6 text-center text-sm font-bold">{i.cantidad}</span>
-                          <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => updateQty(i.productoId, i.cantidad + 1)}>+</Button>
-                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-600" onClick={() => updateQty(i.productoId, 0)}>×</Button>
+                          <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => updateQty(i.id ?? i.productoId, i.cantidad + 1)}>+</Button>
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-600" onClick={() => updateQty(i.id ?? i.productoId, 0)}>×</Button>
                         </div>
                       </div>
                     ))}
@@ -466,6 +477,12 @@ export default function PedidosPage() {
         </div>
       )}
 
+      <ComboBebidasModal
+        producto={comboPendiente}
+        opciones={opcionesBebidas(productos)}
+        onClose={() => setComboPendiente(null)}
+        onConfirm={(bebidas) => { if (comboPendiente) agregarLinea(comboPendiente, bebidas); setComboPendiente(null); }}
+      />
       <ConfirmModal open={!!confirmPedido} onClose={() => setConfirmPedido(null)} onConfirm={async () => { if (confirmPedido) await deletePedido(confirmPedido); }} title="¿Eliminar pedido?" description="Esta acción eliminará el pedido y no se puede deshacer." />
       <ConfirmModal open={confirmBulk} onClose={() => setConfirmBulk(false)} onConfirm={handleDeleteEnLote} title={`¿Eliminar ${seleccionExistente.length} pedidos?`} description="Se eliminarán todos los pedidos seleccionados. Esta acción no se puede deshacer." confirmLabel={`Sí, eliminar ${seleccionExistente.length}`} trabajandoLabel="Eliminando..." />
       <AlertModal open={!!alertMsg} onClose={() => setAlertMsg(null)} title="Faltan datos" description={alertMsg ?? ""} />
