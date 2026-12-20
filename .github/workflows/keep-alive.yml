@@ -1,0 +1,33 @@
+name: Keep Render awake
+
+# Ping externo cada 15 min al endpoint health de Gigi Papas SOLO en horario
+# del negocio: 17:30-23:00 America/Bogota (UTC-5) = 22:30-04:00 UTC.
+# Corridas (Bogota): 17:30, 17:45, 18:00-22:45 cada 15 min, 23:00.
+# Fuera de esa ventana nadie pega y Render (plan Free) lo duerme a los 15 min.
+# OJO: ping cada 15 min queda justo en el limite de sueno de Render; si GitHub
+# retrasa una corrida, el servidor puede dormirse y la siguiente tarda ~1 min
+# en despertar. Para margen de seguridad usar cada 5 o 10 min.
+# Ademas GitHub desactiva los schedules tras 60 dias sin actividad en el repo
+# (se reactivan con un push o desde la pestana Actions).
+
+on:
+  schedule:
+    - cron: "30,45 22 * * *"
+    - cron: "*/15 23,0,1,2,3 * * *"
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping /api/health
+        run: |
+          curl -fsS --retry 2 --retry-delay 5 --max-time 90 \
+            https://gigipapas.onrender.com/api/health
+          echo "OK $(date -u +%FT%TZ)"
