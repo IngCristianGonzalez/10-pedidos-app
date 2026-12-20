@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { USUARIOS_MOCK, useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -127,7 +126,6 @@ export default function LoginPage() {
         <Card>
           <CardHeader>
             <h2 className="font-semibold tracking-tight text-lg">Iniciar sesion</h2>
-            <p className="text-sm text-zinc-500">Cocina entra a Cocina, Caja a Caja y Admin/Mesero a Pedidos.</p>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-4" noValidate>
@@ -149,14 +147,6 @@ export default function LoginPage() {
                 {entrando ? "Entrando..." : "Entrar"}
               </Button>
             </form>
-
-            <div className="mt-5 border-t pt-4 space-y-2 text-center">
-              <p className="text-sm text-zinc-500">¿Vienes a pedir, no a trabajar?</p>
-              <Link href="/llevar" className="inline-flex w-full items-center justify-center gap-2 bg-[#25D366] hover:brightness-95 text-white px-4 py-2.5 rounded-xl font-bold text-sm">
-                Pedir para llevar
-              </Link>
-              <Link href="/" className="inline-block text-xs text-zinc-400 hover:text-zinc-600 underline">Volver al inicio</Link>
-            </div>
 
             <p className="text-xs text-center text-zinc-400 mt-4">Gigi Papas Comidas Rapidas</p>
           </CardContent>
